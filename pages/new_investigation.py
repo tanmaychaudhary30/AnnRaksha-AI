@@ -5,6 +5,8 @@ from dataclasses import replace
 from uuid import uuid4
 
 from components.layout import render_page_header, render_status_chip
+from components.voice import (tr, prepare_voice_text, voice_form_controls,
+                              handle_transcription, render_speech)
 from services.crop_catalog import CROP_LABELS
 from services.database import Database, DatabaseAccessError
 from services.investigation import (
@@ -182,22 +184,38 @@ def _render_follow_up(
     question = pending["report"].follow_up_questions[0]
     round_number = pending["rounds"] + 1
     form_key = f"investigation_follow_up_{pending['id']}_{round_number}"
-    st.subheader("A quick follow-up")
-    st.caption(f"Question {round_number} of up to {MAX_FOLLOW_UP_ROUNDS}")
+    language = pending["investigation"].language
+    answer_key = f"{form_key}_answer"
+    voice_enabled = (model_backend() == "gemini" and pending.get("model_backend") == "gemini")
+    st.subheader(tr(language, "A quick follow-up", "एक छोटा सवाल"))
+    st.caption(tr(language, f"Question {round_number} of up to {MAX_FOLLOW_UP_ROUNDS}",
+                  f"सवाल {round_number} (अधिकतम {MAX_FOLLOW_UP_ROUNDS})"))
     st.write(question)
-    with st.form(form_key):
+    render_speech(question, language)
+    if not voice_enabled:
+        st.caption(tr(language, "Type an answer or use device keyboard dictation.", "जवाब लिखें या डिवाइस की बोलकर लिखने की सुविधा इस्तेमाल करें।"))
+    prepare_voice_text(answer_key, language)
+    transcribe = False
+    with st.form(form_key, enter_to_submit=False):
         answer = st.text_area(
-            "Your answer",
-            placeholder="Type your answer, or choose I don't know.",
-            key=f"{form_key}_answer",
+            tr(language, "Your answer", "आपका जवाब"),
+            placeholder=tr(language, "Type your answer, or choose I don't know.",
+                           "अपना जवाब लिखें, या 'मुझे नहीं पता' चुनें।"),
+            key=answer_key,
         )
-        unknown = st.checkbox("I don't know", key=f"{form_key}_unknown")
-        submitted = st.form_submit_button("Continue", type="primary", width="stretch")
+        if voice_enabled:
+            recording, voice_consent, transcribe = voice_form_controls(answer_key, language)
+        unknown = st.checkbox(tr(language, "I don't know", "मुझे नहीं पता"), key=f"{form_key}_unknown")
+        submitted = st.form_submit_button(tr(language, "Continue", "आगे बढ़ें"), type="primary", width="stretch")
         finalize = st.form_submit_button(
-            "Finalize investigation", type="secondary", width="stretch"
+            tr(language, "Finalize investigation", "जाँच पूरी करें"), type="secondary", width="stretch"
         )
-        st.caption("Finalize saves the latest validated report without submitting "
-                   "an answer typed for this question.")
+        st.caption(tr(language, "Finalize saves the latest validated report without submitting "
+                   "an answer typed for this question.", "जाँच पूरी करने पर वर्तमान रिपोर्ट सहेजी जाएगी; इस सवाल का जवाब नहीं भेजा जाएगा।"))
+    if transcribe:
+        handle_transcription(recording, voice_consent, key=answer_key,
+                             current_text=answer, language=language)
+        return
 
     if finalize:
         _finish_pending(database=database, farmer_id=farmer_id, pending=pending)
@@ -207,7 +225,8 @@ def _render_follow_up(
 
     answer_text = "I don't know" if unknown else answer.strip()
     if not answer_text:
-        st.error("Enter an answer or choose I don't know.")
+        st.error(tr(language, "Enter an answer or choose I don't know.",
+                    "जवाब लिखें या 'मुझे नहीं पता' चुनें।"))
         return
 
     if pending.get("model_backend", "ollama") != model_backend():
@@ -275,24 +294,34 @@ def render() -> None:
         return
 
     hosted = model_backend() == "gemini"
-    with st.form("new_investigation_form", clear_on_submit=False):
+    # Choose the language before entering the form; canonical stored keys stay English.
+    language = st.selectbox(
+        "Investigation language / जाँच की भाषा",
+        options=["en", "hi"], format_func=lambda value: "English" if value == "en" else "हिंदी",
+        key=f"intake_{farmer_id}_language",
+    )
+    st.caption(tr(language, "Choose your language before filling the form.", "फॉर्म भरने से पहले भाषा चुनें।"))
+    prefix = f"intake_{farmer_id}"
+    problem_key = prefix + "_problem"
+    prepare_voice_text(problem_key, language)
+    transcribe = False
+    if not hosted:
+        st.caption(tr(language, "Type your description or use your device's keyboard dictation. In-app transcription is only available with hosted Gemini.",
+                      "अपना विवरण लिखें या डिवाइस की बोलकर लिखने की सुविधा का उपयोग करें। ऐप में रिकॉर्डिंग से लिखना केवल hosted Gemini पर उपलब्ध है।"))
+    with st.form("new_investigation_form", clear_on_submit=False, enter_to_submit=False):
         with st.container(border=True):
-            st.subheader("1. Crop & Images")
+            st.subheader(tr(language, "1. Crop & Images", "1. फसल और तस्वीरें"))
             field = st.selectbox(
-                "Crop / field",
-                options=fields,
+                tr(language, "Crop / field", "फसल / खेत"),
+                options=fields, key=prefix + "_field",
                 format_func=lambda item: (
                     f"{item['name']} — {CROP_LABELS[item['crop']]}"
                 ),
             )
-            language = st.selectbox(
-                "Response language",
-                options=["en", "hi"],
-                format_func=lambda value: "English" if value == "en" else "Hindi",
-            )
-            camera_image = st.camera_input("Take a crop photo")
+            camera_image = st.camera_input(tr(language, "Take a crop photo", "फसल की तस्वीर लें"), key=prefix + "_camera")
             uploaded_images = st.file_uploader(
-                "Crop images",
+                tr(language, "Crop images", "फसल की तस्वीरें"),
+                key=prefix + "_images",
                 type=["jpg", "jpeg", "png"],
                 accept_multiple_files=True,
                 help="Upload clear images. Use the × control to remove a selected image.",
@@ -300,19 +329,28 @@ def render() -> None:
             st.caption("JPEG or PNG • multiple images supported • remove with ×")
 
         with st.container(border=True):
-            st.subheader("2. Farmer Observations")
+            st.subheader(tr(language, "2. Farmer Observations", "2. किसान की जानकारी"))
             problem_description = st.text_area(
-                "Farmer problem description",
-                placeholder="Describe the visible symptoms and the farmer's concern.",
+                tr(language, "Farmer problem description", "फसल की समस्या का विवरण"),
+                key=problem_key,
+                placeholder=tr(language, "Describe the visible symptoms and the farmer's concern.", "दिखाई देने वाले लक्षण और समस्या बताएँ।"),
                 height=120,
             )
+            if hosted:
+                recording, voice_consent, transcribe = voice_form_controls(problem_key, language)
             symptom_progression = st.text_area(
-                "Symptom progression",
-                placeholder="When symptoms started and how they changed.",
+                tr(language, "Symptom progression", "लक्षणों में बदलाव"),
+                key=prefix + "_progression",
+                placeholder=tr(language, "When symptoms started and how they changed.", "लक्षण कब शुरू हुए और कैसे बदले।"),
                 height=90,
             )
             affected_parts = st.multiselect(
-                "Affected plant parts",
+                tr(language, "Affected plant parts", "पौधे के प्रभावित भाग"),
+                key=prefix + "_parts",
+                format_func=lambda part: part if language != "hi" else {
+                    "Leaves": "पत्तियाँ", "Stem": "तना", "Roots": "जड़ें",
+                    "Flowers": "फूल", "Fruit / pods": "फल / फलियाँ", "Whole plant": "पूरा पौधा",
+                }[part],
                 options=[
                     "Leaves",
                     "Stem",
@@ -324,32 +362,41 @@ def render() -> None:
             )
 
         with st.container(border=True):
-            st.subheader("3. Field Management")
+            st.subheader(tr(language, "3. Field Management", "3. खेत की देखभाल"))
             fertilizer_history = st.text_area(
-                "Fertilizer history",
-                placeholder="Type, amount, timing and recent application details.",
+                tr(language, "Fertilizer history", "खाद का विवरण"),
+                key=prefix + "_fertilizer",
+                placeholder=tr(language, "Type, amount, timing and recent application details.", "खाद का प्रकार, मात्रा और कब डाली।"),
                 height=90,
             )
             irrigation_information = st.text_area(
-                "Irrigation information",
-                placeholder="Frequency, recent rainfall, waterlogging or drought.",
+                tr(language, "Irrigation information", "सिंचाई की जानकारी"),
+                key=prefix + "_irrigation",
+                placeholder=tr(language, "Frequency, recent rainfall, waterlogging or drought.", "सिंचाई कितनी बार, हाल की बारिश, जलभराव या सूखा।"),
                 height=90,
             )
             additional_context = st.text_area(
-                "Additional relevant context",
-                placeholder="Weather, recent field changes or anything else relevant.",
+                tr(language, "Additional relevant context", "अन्य जानकारी"),
+                key=prefix + "_context",
+                placeholder=tr(language, "Weather, recent field changes or anything else relevant.", "मौसम, खेत में हाल के बदलाव या अन्य जानकारी।"),
                 height=90,
             )
 
         consent = True
         if hosted:
-            st.warning("Cloud demo: use non-sensitive sample photos and descriptions only. Google receives the supplied images, crop context and retrieved passages; free-tier inputs may be used to improve its services.")
-            consent = st.checkbox("I agree to send this sample case to the hosted AI service.")
+            st.warning(tr(language, "Cloud demo: use non-sensitive sample photos and descriptions only. Google receives the supplied images, crop context and retrieved passages; free-tier inputs may be used to improve its services.",
+                "क्लाउड डेमो: केवल गैर-निजी नमूने इस्तेमाल करें। Google को तस्वीरें, फसल की जानकारी और संदर्भ भेजे जाते हैं; मुफ़्त सेवा में यह जानकारी सेवाएँ सुधारने में उपयोग हो सकती है।"))
+            consent = st.checkbox(tr(language, "I agree to send this sample case to the hosted AI service.",
+                "मैं यह नमूना केस होस्टेड AI को भेजने की सहमति देता/देती हूँ।"), key=prefix + "_consent")
         submitted = st.form_submit_button(
-            "Submit investigation",
+            tr(language, "Submit investigation", "जाँच शुरू करें"),
             type="primary",
             width="stretch",
         )
+    if transcribe:
+        handle_transcription(recording, voice_consent, key=problem_key,
+                             current_text=problem_description, language=language)
+        return
 
     preview_images = []
     if camera_image is not None:

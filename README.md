@@ -162,7 +162,7 @@ regression and live scenario verification before updating that deployment.
 
 Prioritize structured soil/nutrient analysis and verified weather evidence for
 PS11, durable cloud storage, actual agronomist review, improved multilingual
-search and English/Hindi voice accessibility. No weather or soil API is currently
+search. English/Hindi voice assistance is available in the investigation workflow; see [voice assistance](docs/voice-assistance.md) for device/provider limits and consent requirements. No weather or soil API is currently
 called. No pesticide/fertilizer prescription, confirmed diagnosis, or verified
 expert consultation is produced. Data.gov.in market-price features are outside
 the immediate PS11 scope. Free-tier inference and hosting availability can vary;

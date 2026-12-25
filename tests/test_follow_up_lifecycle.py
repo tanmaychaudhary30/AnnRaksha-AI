@@ -84,7 +84,7 @@ class FollowUpLifecycleTests(unittest.TestCase):
     def submit_initial(self, *, rerun):
         self.ui.session_state.pop("pending_follow_up")
         field = self.db.list_fields(self.farmer_id)[0]
-        self.ui.selectbox.side_effect = [field, "en"]
+        self.ui.selectbox.side_effect = ["en", field]
         upload = MagicMock()
         upload.name = "test.jpg"
         upload.type = "image/jpeg"
@@ -106,6 +106,30 @@ class FollowUpLifecycleTests(unittest.TestCase):
             self.render(action="Continue", answer="Every two days")
         self.model.assert_not_called()
         self.assertEqual(self.pending["rounds"], 0)
+
+    def test_voice_follow_up_does_not_consume_round_or_call_investigation(self):
+        self.pending["model_backend"] = "gemini"
+        with patch.dict(os.environ, {"ANNRAKSHA_MODEL_BACKEND": "gemini"}), \
+                patch("components.voice.handle_transcription") as voice:
+            self.render(action="Transcribe recording", answer="Existing answer")
+        voice.assert_called_once()
+        self.assertEqual(voice.call_args.kwargs["current_text"], "Existing answer")
+        self.model.assert_not_called()
+        self.assertEqual(self.pending["rounds"], 0)
+        self.assertEqual(self.saved_cases(), [])
+
+    def test_initial_voice_does_not_submit_investigation(self):
+        self.ui.session_state.pop("pending_follow_up")
+        field = self.db.list_fields(self.farmer_id)[0]
+        self.ui.selectbox.side_effect = ["hi", field]
+        with patch.dict(os.environ, {"ANNRAKSHA_MODEL_BACKEND": "gemini"}), \
+                patch("components.voice.handle_transcription") as voice:
+            self.render(action="रिकॉर्डिंग को लिखें", answer="पहले से लिखा गया")
+        voice.assert_called_once()
+        self.assertEqual(voice.call_args.kwargs["language"], "hi")
+        self.model.assert_not_called()
+        self.assertNotIn("pending_follow_up", self.ui.session_state)
+        self.assertEqual(self.saved_cases(), [])
 
     def test_initial_report_with_questions_enters_pending_state(self):
         self.submit_initial(rerun=True)

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root { color-scheme:light; font: 14px system-ui,sans-serif; }
+body { margin: 0; color:#173e2f; }
+.player { background:#f1f6f2; border:1px solid #c6d9cc; border-radius:12px; padding:12px; }
+.actions { display:flex; gap:8px; flex-wrap:wrap; }
+button { font:inherit; font-weight:600; padding:9px 14px; border:1px solid #256b4c; border-radius:8px; background:#fff; color:#184c36; cursor:pointer; }
+button:first-child { background:#256b4c; color:#fff; }
+button:focus-visible { outline:3px solid #b88719; outline-offset:2px; }
+button:disabled { opacity:.55; cursor:default; }
+p { margin:8px 0 0; line-height:1.35; }
+</style></head>
+<body><div class="player">
+<div class="actions"><button id="play" type="button"></button><button id="stop" type="button"></button></div>
+<p id="status" role="status" aria-live="polite"></p>
+</div>
+<script type="application/json" id="voice-data">__VOICE_PAYLOAD__</script>
+<script>
+"use strict";
+const data=JSON.parse(document.getElementById("voice-data").textContent);
+const hindi=data.language==="hi-IN";
+document.documentElement.lang=hindi?"hi":"en";
+const t=(en,hi)=>hindi?hi:en;
+const play=document.getElementById("play"), stop=document.getElementById("stop"), status=document.getElementById("status");
+play.textContent=t("Listen aloud","सुनें"); stop.textContent=t("Stop","रोकें");
+status.textContent=t("Uses an installed device voice. The written report remains available.","डिवाइस की उपलब्ध आवाज़ का उपयोग होता है। लिखित रिपोर्ट भी उपलब्ध है।");
+stop.disabled=true;
+const synth=window.speechSynthesis;
+let active=null;
+let run=0;
+if (!synth || typeof SpeechSynthesisUtterance==="undefined") {
+  play.disabled=true;
+  status.textContent=t("Speech playback is not supported in this browser.","इस ब्राउज़र में आवाज़ में सुनने की सुविधा उपलब्ध नहीं है।");
+}
+function cancelPlayback() {
+  run++;
+  if(active){active=null;synth.cancel();}
+  stop.disabled=true;
+}
+play.addEventListener("click",()=>{
+  if(!synth)return;
+  cancelPlayback();
+  const voices=synth.getVoices().filter(v=>v.localService===true && v.lang.toLowerCase().split("-")[0]===data.language.split("-")[0]);
+  const voice=voices.find(v=>v.lang.toLowerCase()===data.language.toLowerCase())||voices[0];
+  if(!voice){
+    status.textContent=t("No installed English voice found. Enable an English device voice or read the text.","डिवाइस पर हिंदी आवाज़ नहीं मिली। हिंदी आवाज़ स्थापित करें या लिखित पाठ पढ़ें।");
+    return;
+  }
+  // Short chunks avoid long-utterance browser limits. Continue only while
+  // this playback run remains active; Stop invalidates stale callbacks.
+  const chunks=data.text.split(/\n+/).flatMap(line=>{
+    const words=line.split(/\s+/), result=[]; let chunk="";
+    for(const word of words){
+      if(chunk && (chunk.length+word.length+1)>220){result.push(chunk);chunk="";}
+      chunk+=(chunk?" ":"")+word;
+    }
+    if(chunk)result.push(chunk);
+    return result;
+  }).filter(Boolean);
+  const token=run;
+  stop.disabled=false;
+  status.textContent=t("Playing…","सुनाया जा रहा है…");
+  function speakNext(){
+    if(token!==run||!chunks.length){
+      if(token===run){active=null;stop.disabled=true;status.textContent=t("Playback complete.","पूरा हुआ।");}
+      return;
+    }
+    const utterance=new SpeechSynthesisUtterance(chunks.shift());
+    utterance.voice=voice;utterance.lang=voice.lang;utterance.rate=0.9;
+    active=utterance;
+    utterance.onend=()=>{if(active===utterance)speakNext();};
+    utterance.onerror=()=>{if(active===utterance){active=null;stop.disabled=true;status.textContent=t("Playback failed. Read the text instead.","आवाज़ नहीं चल सकी। लिखित पाठ पढ़ें।");}};
+    synth.speak(utterance);
+  }
+  speakNext();
+});
+stop.addEventListener("click",()=>{cancelPlayback();status.textContent=t("Stopped.","रोक दिया गया।");});
+window.addEventListener("pagehide",cancelPlayback);
+</script></body></html>

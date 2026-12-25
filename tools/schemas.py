@@ -60,6 +60,10 @@ class EvidenceChunk(BaseModel):
     uncertain: bool
 
 
+class SpeechTranscript(BaseModel):
+    transcript: str
+
+
 class VisualObservationResult(BaseModel):
     """Visible image observations only; no diagnosis or farmer facts."""
     symptoms: list[str]

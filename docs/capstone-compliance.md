@@ -47,8 +47,7 @@ route to a real agronomist, prescribe treatment, or confirm a diagnosis.
 Soil and nutrient measurements: not structurally analyzed. Weather: not
 fetched. Expert handoff: not implemented. The hosted same-model review is not independent semantic verification, and
 it does not check contradictions or uncited statements. Local inference keeps
-its rule-only validation. Persistent cloud storage and speech accessibility
-are future work. Do not claim these capabilities until implemented and tested.
+its rule-only validation. Persistent cloud storage remains future work. English/Hindi voice input (hosted only) and local-device voice playback have been implemented for investigation intake and results; live verification remains pending. Do not claim unimplemented or unverified capabilities.
 
 ## Baseline screenshots
 

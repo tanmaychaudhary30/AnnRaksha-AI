@@ -225,6 +225,7 @@ class GeminiClient:
         *,
         options: Mapping[str, Any] | None = None,
         images: Sequence[bytes | str] | None = None,
+        audio: bytes | None = None,
     ) -> ResponseModel:
         self.last_metrics = None
         if options:
@@ -235,6 +236,19 @@ class GeminiClient:
         if sum(len(image) for image in images or ()) > 12 * 1024 * 1024:
             raise ModelConfigurationError("Hosted image uploads must total at most 12 MiB.")
         parts.extend(_inline_image(image) for image in images or ())
+        if audio is not None:
+            import base64
+            from tools.audio import checked_wav, InvalidRecordingError
+            if images:
+                raise ModelConfigurationError("Voice transcription must not include images.")
+            try:
+                validated_audio = checked_wav(audio)
+            except InvalidRecordingError as error:
+                raise ModelConfigurationError(str(error)) from None
+            parts.append({"inlineData": {
+                "mimeType": "audio/wav",
+                "data": base64.b64encode(validated_audio).decode("ascii"),
+            }})
         request = {
             "contents": [{"role": "user", "parts": parts}],
             "generationConfig": {

@@ -2,6 +2,7 @@ import streamlit as st
 
 from components.layout import render_page_header, render_status_chip
 from components.report import render_investigation_report
+from components.voice import render_speech, report_readout, tr
 from services.crop_catalog import CROP_LABELS
 from services.database import Database
 
@@ -52,7 +53,11 @@ def _render_latest_submission() -> None:
                 "No crop-specific evidence was retrieved. "
                 "The investigation uses model analysis and requires caution."
             )
-        render_investigation_report(case["report"])
+        if report:
+            language = case.get("language", "en")
+            st.subheader(tr(language, "Listen to the investigation summary", "जाँच का सारांश सुनें"))
+            render_speech(report_readout(report, language), language)
+            render_investigation_report(report, language=language)
 
 
 def render() -> None:
