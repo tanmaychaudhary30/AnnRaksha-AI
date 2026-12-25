@@ -121,9 +121,9 @@ def render_investigation_report(report: InvestigationReport) -> None:
 
         st.subheader("Retrieved evidence")
         if report.retrieved_evidence:
-            for evidence in report.retrieved_evidence:
+            for number, evidence in enumerate(report.retrieved_evidence, start=1):
                 with st.expander(
-                    f"{evidence.source_id} — {evidence.document_name} "
+                    f"Evidence {number}: {evidence.source_id} — {evidence.document_name} "
                     f"{'note section' if evidence.source_id.startswith('CLOUD-') else 'page'} {evidence.page_start}"
                 ):
                     st.write(evidence.text)

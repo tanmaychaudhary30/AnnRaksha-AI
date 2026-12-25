@@ -24,7 +24,11 @@ with non-sensitive, authorized sample crops and private credentials.
 Additional guard tests exercise wrong-crop and uncertain passages, bounded
 visual-only retrieval retry, uncited claims, and repeated Hindi question
 normalization. Existing suites cover owner isolation, lifecycle failure
-recovery, model schemas, cloud auth and retrieval.
+recovery, model schemas, cloud auth and retrieval. The source-review suite
+(`tests/test_semantic_review.py`) tests supported/unsupported cited claims,
+missing/duplicate verdict IDs, invalid references, bounds, local compatibility,
+and optional review failure using simulated model responses. Hosted semantic
+review still needs live testing.
 
 ## Live evaluation record (fill after observed tests)
 

@@ -6,7 +6,7 @@ from typing import Any
 from uuid import uuid4
 
 from services.case_store import add_case
-from services.agents import ObservationAgent, InvestigationAgent, ValidationAgent, SupervisorPolicy
+from services.agents import ObservationAgent, InvestigationAgent, ValidationAgent, SupervisorPolicy, SemanticEvidenceReviewer
 from services.crop_catalog import CROP_LABELS
 from services.rag import RAGIndex
 from tools.category_rules import check_category
@@ -242,6 +242,7 @@ class InvestigationService:
         rag_index: RAGIndex,
         model_client: GemmaClient | GeminiClient,
         retrieval_limit: int = 3,
+        semantic_review: bool | None = None,
     ) -> None:
         self.rag_index = rag_index
         self.model_client = model_client
@@ -249,6 +250,8 @@ class InvestigationService:
         self.observation_agent = ObservationAgent(model_client)
         self.investigation_agent = InvestigationAgent(model_client)
         self.validation_agent = ValidationAgent()
+        enabled = isinstance(model_client, GeminiClient) if semantic_review is None else semantic_review
+        self.semantic_reviewer = SemanticEvidenceReviewer(model_client) if enabled else None
         self.policy = SupervisorPolicy()
 
     def _retrieve_evidence(
@@ -393,8 +396,16 @@ class InvestigationService:
         trace.append(AgentStep(
             role="Validation Agent",
             action="Check crop, categories, uncertainty and numbered evidence references",
-            outcome="Ranked unconfirmed hypotheses; expert review required. "
-                    "Semantic evidence support not independently verified.",
+            outcome="Ranked unconfirmed hypotheses; expert review required.",
+        ))
+        if self.semantic_reviewer is not None:
+            review_outcome = self.semantic_reviewer.review(report)
+        else:
+            review_outcome = "Not enabled for this backend; numbered references checked by rules only."
+        trace.append(AgentStep(
+            role="Validation Agent",
+            action="Review numbered supporting source claims",
+            outcome=review_outcome,
         ))
         action, outcome = self.policy.choose_next_action(report, investigation=investigation)
         trace.append(AgentStep(role="Supervisor", action=action, outcome=outcome))

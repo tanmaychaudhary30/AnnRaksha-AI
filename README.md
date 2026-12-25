@@ -111,7 +111,7 @@ flowchart TD
     Q -->|No, visible symptoms available| S[Supervisor: one narrower retrieval attempt]
     S --> D
     Q -->|No visual evidence| D
-    D --> E[Validation Agent: rule checks and qualitative ranking]
+    D --> E[Validation Agent: rules and hosted source review]
     E --> F{More information needed?}
     F -->|Yes, up to 3 answers| G[Farmer follow-up or finalize]
     G -->|Answer| B
@@ -128,8 +128,12 @@ flowchart TD
   ranges and uncertainty, ranks qualitative evidence strength and flags issues.
   It moves explicit missing-confirmation phrases out of contradiction, requires
   traceable numbered supporting references for moderate strength, and caps strong
-  labels at moderate. It does not independently establish semantic support or
-  diagnostic accuracy.
+  labels at moderate. Hosted Gemini also reviews numbered supporting claims in
+  one bounded text-only request using the same model. Unsupported, invalid or
+  unreviewed cited claims are removed from supporting evidence, recorded in the
+  action/validation record, and affected hypotheses are downgraded to weak.
+  This is not independent evidence verification or diagnostic accuracy testing;
+  contradictions and uncited statements are not semantically reviewed.
 - Supervisor controls the stages; the existing UI enforces the three-round follow-up limit.
   It selects an unanswered proposed question or finalizes for review, and
   tries one narrower visual-only search on empty eligible retrieval. The saved
@@ -140,6 +144,10 @@ route an expert consultation. It does not prescribe treatment, confirm disease,
 or fetch live weather or soil data. Current RAG coverage and multilingual search
 are limited. The initial investigation uses two sequential local model requests;
 follow-up answers reuse visual observations and require one analysis request.
+Hosted inference adds at most one source-review request per investigation or
+follow-up (only if eligible cited claims exist). This consumes additional quota
+and may add latency. A review failure produces a conservative unconfirmed
+report rather than requiring another request.
 
 ## Optional hosted inference (feasibility)
 

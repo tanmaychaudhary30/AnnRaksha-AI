@@ -13,13 +13,13 @@ test scenarios. Custom Python workflows are permitted.
 | Requirement | Implementation | Verification / limitation |
 |---|---|---|
 | LLM | `tools/model_client.py` Gemma or Gemini | Both used in baseline investigations; new revision not live-tested |
-| Three specialized roles | `services/agents.py` observation, investigation, validation | Separate vision/text calls; validation uses rules, not a third autonomous LLM |
+| Three specialized roles | `services/agents.py` observation, investigation, validation | Separate vision/text calls plus bounded hosted same-model review; local validation uses rules |
 | Supervisor/autonomy | `services/investigation.py`, `SupervisorPolicy` | Bounded conditional retrieval retry, question selection and review route; not open-ended planning |
 | Two tools | Multimodal inference and `services/rag.py` case retrieval | Actual baseline invocation; scenario tests simulate model and run bundled RAG |
 | RAG / operational data | Local PDF-derived corpus and cloud note profile | Cloud 14 notes, six crops; no expert verification or semantic search guarantee |
 | Memory/state | `services/database.py`, `pages/new_investigation.py` | Case state, history and unchanged-image reuse; cloud storage disposable |
 | UI | Streamlit pages | Baseline dashboard and tomato report observed |
-| Validation | `tools/schemas.py`, category rules and ValidationAgent | Schema, crop, unconfirmed status, citation range, conservative ranking; semantic proof absent |
+| Validation | `tools/schemas.py`, category rules and ValidationAgent | Schema, crop, unconfirmed status, citation range, conservative ranking; hosted same-model claim review, not independent verification |
 | Human oversight | Expert-review flag, no treatment authorization, farmer-controlled finalization | Explicit not-reviewed warning; real expert assignment, submission and approval still pending |
 | Explainability | Report and persisted action trace | Evidence, observations, inputs and limitations; no private reasoning |
 | Five realistic scenarios | [Scenario checklist](test-scenarios.md), `tests/test_capstone_scenarios.py` | Six repeatable simulated workflow scenarios plus guard tests; real model scenario suite incomplete |
@@ -33,7 +33,10 @@ The supervisor checks inputs, obtains or reuses image observations, invokes
 crop-specific retrieval, and performs at most one narrower search when needed.
 The Investigation Agent receives structured observations and eligible retrieved
 sources (not the original images). The Validation Agent applies rules, validates
-numbered references and ranks causes conservatively. The supervisor chooses one
+numbered references and ranks causes conservatively. Hosted inference also
+checks numbered supporting claims against their cited text in a separate,
+bounded model request; unsupported or unreviewed claims are removed from support
+and retained in validation notes. The supervisor chooses one
 new proposed follow-up or returns the incomplete report for human review. The UI
 limits successful follow-up rounds to three and permits the farmer to finalize.
 The system saves the report, photos, references and action trace; it does not
@@ -42,8 +45,9 @@ route to a real agronomist, prescribe treatment, or confirm a diagnosis.
 ## PS11 capability gaps (tracked separately from software compliance)
 
 Soil and nutrient measurements: not structurally analyzed. Weather: not
-fetched. Expert handoff: not implemented. The qualitative source-reference check
-is not semantic verification. Persistent cloud storage and speech accessibility
+fetched. Expert handoff: not implemented. The hosted same-model review is not independent semantic verification, and
+it does not check contradictions or uncited statements. Local inference keeps
+its rule-only validation. Persistent cloud storage and speech accessibility
 are future work. Do not claim these capabilities until implemented and tested.
 
 ## Baseline screenshots

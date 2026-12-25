@@ -74,6 +74,15 @@ class InvestigationDraft(BaseModel):
     follow_up_questions: list[str]
 
 
+class EvidenceAssessment(BaseModel):
+    claim_id: str
+    verdict: Literal["supported", "insufficient", "contradicted"]
+
+
+class EvidenceReviewResult(BaseModel):
+    assessments: list[EvidenceAssessment]
+
+
 class AgentStep(BaseModel):
     role: str
     action: str

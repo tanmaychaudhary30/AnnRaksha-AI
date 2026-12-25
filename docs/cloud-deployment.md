@@ -103,3 +103,17 @@ References:
 - https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy
 - https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management
 - https://docs.streamlit.io/develop/tutorials/authentication/google
+
+## Hosted source-claim review
+
+The hosted workflow now makes at most one additional text-only model request
+per investigation or follow-up when numbered supporting claims are eligible.
+It sends the selected crop, hypothesis labels, cited claim text and their
+retrieved passages (no raw images or farmer profile). Claim text can include
+sample case context. This consumes provider quota and adds latency; no new
+account, API key or paid service is required. The same model checks support;
+it is not an independent expert or a diagnostic guarantee. Failed or
+incomplete review, invalid references and review-limit overflow remove
+affected cited claims from supporting evidence and downgrade affected causes.
+The report keeps an audit note and requires expert review. Local Ollama does
+not make the additional request by default.
