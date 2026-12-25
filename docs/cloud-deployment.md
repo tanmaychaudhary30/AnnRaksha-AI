@@ -117,3 +117,14 @@ incomplete review, invalid references and review-limit overflow remove
 affected cited claims from supporting evidence and downgrade affected causes.
 The report keeps an audit note and requires expert review. Local Ollama does
 not make the additional request by default.
+
+## Optional weather context
+
+Open-Meteo geocoding and forecast calls use its public non-commercial endpoints
+for the capstone only. No added secret, credentials or paid subscription.
+Use public town/district sample locations; do not search private addresses.
+The selected town is not automatically inferred from farmer details. The
+weather snapshot is stored with the existing case report, subject to the
+same temporary database limitations. A failed weather request is explicitly
+recorded and case analysis continues. See [weather intelligence](weather-intelligence.md)
+for the live test, terms, source attribution and modeled-data limitations.

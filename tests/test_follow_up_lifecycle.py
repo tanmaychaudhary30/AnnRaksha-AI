@@ -12,6 +12,7 @@ from services.database import Database
 from services.investigation import InvestigationInput
 from tools.model_client import ModelTimeoutError
 from tools.schemas import InvestigationReport
+from tools.weather import WeatherLocation
 
 
 class RerunRequested(Exception):
@@ -81,10 +82,15 @@ class FollowUpLifecycleTests(unittest.TestCase):
     def saved_cases(self):
         return self.db.list_investigations(self.farmer_id)
 
-    def submit_initial(self, *, rerun):
+    def submit_initial(self, *, rerun, weather_location=None):
         self.ui.session_state.pop("pending_follow_up")
         field = self.db.list_fields(self.farmer_id)[0]
-        self.ui.selectbox.side_effect = ["en", field]
+        options = ["en", field]
+        if weather_location is not None:
+            self.ui.session_state[f"intake_{self.farmer_id}_weather_results"] = (weather_location,)
+            self.ui.session_state[f"intake_{self.farmer_id}_weather_generation"] = "test"
+            options.append(weather_location)
+        self.ui.selectbox.side_effect = options
         upload = MagicMock()
         upload.name = "test.jpg"
         upload.type = "image/jpeg"
@@ -98,6 +104,19 @@ class FollowUpLifecycleTests(unittest.TestCase):
     def test_cloud_submission_without_consent_never_calls_model(self):
         with patch.dict(os.environ, {"ANNRAKSHA_MODEL_BACKEND": "gemini"}):
             self.submit_initial(rerun=False)
+        self.model.assert_not_called()
+        self.assertEqual(self.saved_cases(), [])
+
+    def test_selected_weather_location_forwarded_to_investigation(self):
+        town = WeatherLocation(name="Sample Town", region="Uttar Pradesh", latitude=27.49, longitude=77.67)
+        self.submit_initial(rerun=True, weather_location=town)
+        self.assertEqual(self.model.call_args.args[0].weather_location, town)
+        self.assertEqual(self.ui.session_state["pending_follow_up"]["investigation"].weather_location, town)
+
+    def test_cloud_consent_blocks_investigation_even_with_selected_weather(self):
+        town = WeatherLocation(name="Sample Town", region="Uttar Pradesh", latitude=27.49, longitude=77.67)
+        with patch.dict(os.environ, {"ANNRAKSHA_MODEL_BACKEND": "gemini"}):
+            self.submit_initial(rerun=False, weather_location=town)
         self.model.assert_not_called()
         self.assertEqual(self.saved_cases(), [])
 

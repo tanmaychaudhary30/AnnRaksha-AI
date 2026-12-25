@@ -15,7 +15,7 @@ test scenarios. Custom Python workflows are permitted.
 | LLM | `tools/model_client.py` Gemma or Gemini | Both used in baseline investigations; new revision not live-tested |
 | Three specialized roles | `services/agents.py` observation, investigation, validation | Separate vision/text calls plus bounded hosted same-model review; local validation uses rules |
 | Supervisor/autonomy | `services/investigation.py`, `SupervisorPolicy` | Bounded conditional retrieval retry, question selection and review route; not open-ended planning |
-| Two tools | Multimodal inference and `services/rag.py` case retrieval | Actual baseline invocation; scenario tests simulate model and run bundled RAG |
+| Two tools | Multimodal inference, `services/rag.py` case retrieval and optional `tools/weather.py` regional context | Actual baseline invocation; scenario tests simulate model and run bundled RAG |
 | RAG / operational data | Local PDF-derived corpus and cloud note profile | Cloud 14 notes, six crops; no expert verification or semantic search guarantee |
 | Memory/state | `services/database.py`, `pages/new_investigation.py` | Case state, history and unchanged-image reuse; cloud storage disposable |
 | UI | Streamlit pages | Baseline dashboard and tomato report observed |
@@ -44,8 +44,7 @@ route to a real agronomist, prescribe treatment, or confirm a diagnosis.
 
 ## PS11 capability gaps (tracked separately from software compliance)
 
-Soil and nutrient measurements: not structurally analyzed. Weather: not
-fetched. Expert handoff: not implemented. The hosted same-model review is not independent semantic verification, and
+Soil and nutrient measurements: not structurally analyzed. Regional weather: optional Open-Meteo public-town lookup, modeled recent and forecast context persisted separately; simulated tests passed and live provider/deployed verification pending. No on-farm measurements or weather alerts. Expert handoff: not implemented. The hosted same-model review is not independent semantic verification, and
 it does not check contradictions or uncited statements. Local inference keeps
 its rule-only validation. Persistent cloud storage remains future work. English/Hindi voice input (hosted only) and local-device voice playback have been implemented for investigation intake and results; live verification remains pending. Do not claim unimplemented or unverified capabilities.
 

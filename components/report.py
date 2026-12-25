@@ -3,6 +3,7 @@ import streamlit as st
 from tools.category_rules import check_category
 from tools.schemas import InvestigationReport
 from components.voice import tr
+from components.weather import render_weather_context
 
 
 def render_demo_notice() -> None:
@@ -84,6 +85,7 @@ def render_investigation_report(report: InvestigationReport, language: str = "en
                     st.caption(tr(language, "No contradicting evidence listed.", "कोई विरोध करने वाला प्रमाण नहीं है।"))
 
     with details_tab:
+        render_weather_context(report.weather, language)
         if report.agent_trace:
             with st.expander("Agent workflow and validation"):
                 for step in report.agent_trace:

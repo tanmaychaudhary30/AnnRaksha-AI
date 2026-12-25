@@ -1,6 +1,7 @@
 from typing import Literal
 
 from pydantic import BaseModel, Field
+from tools.weather import WeatherContext
 
 
 SupportedCrop = Literal[
@@ -107,3 +108,4 @@ class InvestigationReport(BaseModel):
     visual_input_fingerprint: str | None = None
     agent_trace: list[AgentStep] = Field(default_factory=list)
     validation_notes: list[str] = Field(default_factory=list)
+    weather: WeatherContext = Field(default_factory=WeatherContext)

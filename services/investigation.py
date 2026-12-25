@@ -11,6 +11,7 @@ from services.crop_catalog import CROP_LABELS
 from services.rag import RAGIndex
 from tools.category_rules import check_category
 from tools.model_client import GemmaClient, GeminiClient
+from tools.weather import WeatherClient, WeatherContext, WeatherError, WeatherLocation
 from tools.schemas import (
     AgentStep, EvidenceChunk, InvestigationReport, Observation, SupportedCrop,
     VisualObservationResult,
@@ -49,6 +50,7 @@ class InvestigationInput:
     additional_context: str
     image_bytes: tuple[bytes, ...]
     image_names: tuple[str, ...]
+    weather_location: WeatherLocation | None = None
 
 
 def prepare_uploaded_images(uploaded_images: list[Any]) -> tuple[bytes, ...]:
@@ -86,6 +88,7 @@ def build_investigation_prompt(
     evidence: tuple[EvidenceChunk, ...] = (),
     *,
     visual: VisualObservationResult | None = None,
+    weather: WeatherContext | None = None,
 ) -> str:
     affected_parts = (
         ", ".join(investigation.affected_parts)
@@ -126,6 +129,20 @@ def build_investigation_prompt(
             f"{symptoms}\nImage quality: {visual.image_quality}"
         )
 
+    if weather is not None and weather.snapshot is not None:
+        # Public regional estimates only; do not send the selected town or coordinates
+        # to the model. No weather text is put into the agricultural RAG search.
+        weather_text = (
+            "WEATHER CONTEXT (Open-Meteo, regional model estimates, not field readings):\n"
+            + weather.snapshot.model_dump_json()
+            + "\nRecent dates are modeled estimates, today and later dates forecasts. "
+              "Use only supplied weather values and dates as contextual information, "
+              "not proof of a disease or stress. Label any external weather claim WEATHER CONTEXT and never cite it as numbered agricultural evidence."
+        )
+    else:
+        weather_text = ("WEATHER CONTEXT: unavailable or not requested. Do not invent local "
+                        "weather values; farmer weather statements remain unverified. Do not label any claim WEATHER CONTEXT as if external data existed.")
+
     return f"""
 You are the Investigation Agent for AnnRaksha AI.
 
@@ -156,6 +173,8 @@ Additional relevant context:
 Retrieved agricultural evidence:
 {evidence_text}
 
+{weather_text}
+
 Rules:
 1. Separate image-derived observations from farmer-reported observations.
 2. Do not invent image observations or farmer-provided facts.
@@ -178,7 +197,11 @@ Rules:
     a claim it actually supports. Use the literal marker EVIDENCE followed by its number even in Hindi. A disease listing is not a symptom description.
 15. Contradictions must oppose that specific hypothesis, not another cause.
     Missing information is not contradiction. Prefer concise evidence statements.
-16. Ask the single highest-priority unanswered follow-up question if needed. Do not repeat a question already asked, even if the answer was unknown. All cases
+16. If weather is supplied, consider plausible environmental or water stress and
+    weather-related disease context when relevant. Forecasts cannot explain earlier
+    symptoms. Weather alone cannot confirm a cause or irrigation need; do not infer
+    soil moisture, leaf wetness, pest presence or farm rainfall from regional values.
+17. Ask the single highest-priority unanswered follow-up question if needed. Do not repeat a question already asked, even if the answer was unknown. All cases
     remain inconclusive and will be evaluated by the Validation Agent.
 """.strip()
 
@@ -243,6 +266,7 @@ class InvestigationService:
         model_client: GemmaClient | GeminiClient,
         retrieval_limit: int = 3,
         semantic_review: bool | None = None,
+        weather_client: WeatherClient | None = None,
     ) -> None:
         self.rag_index = rag_index
         self.model_client = model_client
@@ -253,6 +277,7 @@ class InvestigationService:
         enabled = isinstance(model_client, GeminiClient) if semantic_review is None else semantic_review
         self.semantic_reviewer = SemanticEvidenceReviewer(model_client) if enabled else None
         self.policy = SupervisorPolicy()
+        self.weather_client = weather_client or WeatherClient()
 
     def _retrieve_evidence(
         self,
@@ -362,7 +387,26 @@ class InvestigationService:
                     action="Retry retrieval with visible symptoms only",
                     outcome=f"{len(evidence)} eligible candidate passage(s) retrieved.",
                 ))
-        prompt = build_investigation_prompt(investigation, evidence, visual=visual)
+        weather = WeatherContext()
+        if investigation.weather_location is not None:
+            if prior_report is not None and reuse and prior_report.weather.location == investigation.weather_location:
+                weather = prior_report.weather
+                weather_action = "Reuse case weather snapshot or recorded unavailability"
+            else:
+                weather_action = "Fetch regional weather for explicitly selected public town"
+                try:
+                    snapshot = self.weather_client.fetch(investigation.weather_location)
+                    weather = WeatherContext(status="available", location=investigation.weather_location,
+                                             snapshot=snapshot)
+                except WeatherError:
+                    weather = WeatherContext(status="unavailable", location=investigation.weather_location)
+            trace.append(AgentStep(
+                role="Weather Tool", action=weather_action,
+                outcome=("Regional modeled estimates and forecasts attached; not field measurements."
+                         if weather.status == "available" else
+                         "Weather unavailable; investigation continues without external weather estimates."),
+            ))
+        prompt = build_investigation_prompt(investigation, evidence, visual=visual, weather=weather)
         draft = self.investigation_agent.analyze(prompt)
         trace.append(AgentStep(
             role="Investigation Agent",
@@ -386,6 +430,7 @@ class InvestigationService:
             retrieved_evidence=list(evidence),
             image_quality=visual.image_quality,
             visual_input_fingerprint=fingerprint,
+            weather=weather,
         )
         if not any(item.source == "image_derived" for item in report.observations):
             notice = ("विश्वसनीय दृश्य लक्षण नहीं मिले; अधिक स्पष्ट फोटो की आवश्यकता है।"

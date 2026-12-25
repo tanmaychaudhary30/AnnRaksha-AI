@@ -7,6 +7,7 @@ from uuid import uuid4
 from components.layout import render_page_header, render_status_chip
 from components.voice import (tr, prepare_voice_text, voice_form_controls,
                               handle_transcription, render_speech)
+from components.weather import render_town_search, select_weather_location
 from services.crop_catalog import CROP_LABELS
 from services.database import Database, DatabaseAccessError
 from services.investigation import (
@@ -67,6 +68,7 @@ def _input_from_state(
     language,
     image_bytes,
     image_names,
+    weather_location=None,
 ) -> InvestigationInput:
     return InvestigationInput(
         crop=crop,
@@ -79,6 +81,7 @@ def _input_from_state(
         additional_context=additional_context,
         image_bytes=image_bytes,
         image_names=image_names,
+        weather_location=weather_location,
     )
 
 
@@ -142,6 +145,7 @@ def _finish_pending(*, database: Database, farmer_id: str, pending: dict) -> Non
         return
 
     st.session_state.pop("pending_follow_up", None)
+    st.session_state.pop(f"intake_{farmer_id}_weather_results", None)
     st.session_state["selected_investigation_id"] = saved["id"]
     st.success(f"Investigation {saved['id']} completed and saved.")
     st.info("This report is unconfirmed. Missing information and expert review "
@@ -302,6 +306,7 @@ def render() -> None:
     )
     st.caption(tr(language, "Choose your language before filling the form.", "फॉर्म भरने से पहले भाषा चुनें।"))
     prefix = f"intake_{farmer_id}"
+    render_town_search(prefix, language)
     problem_key = prefix + "_problem"
     prepare_voice_text(problem_key, language)
     transcribe = False
@@ -318,6 +323,7 @@ def render() -> None:
                     f"{item['name']} — {CROP_LABELS[item['crop']]}"
                 ),
             )
+            weather_location = select_weather_location(prefix, language)
             camera_image = st.camera_input(tr(language, "Take a crop photo", "फसल की तस्वीर लें"), key=prefix + "_camera")
             uploaded_images = st.file_uploader(
                 tr(language, "Crop images", "फसल की तस्वीरें"),
@@ -439,6 +445,7 @@ def render() -> None:
                 language=language,
                 image_bytes=image_bytes,
                 image_names=tuple(item.name for item in selected_uploads),
+                weather_location=weather_location,
             )
 
             with st.spinner("Running crop observation and investigation agents..."):

@@ -195,6 +195,20 @@ class ValidationAgent:
                 notes.append(f"{cause.cause}: may combine distinct alternatives.")
                 cause.evidence_strength = "weak"
 
+            # Marker guard only: do not display cited external weather claims
+            # as evidence when no source was supplied. Unmarked hallucinations
+            # and semantic weather support are not independently checked.
+            if report.weather.status != "available":
+                for attribute in ("supporting_evidence", "contradicting_evidence"):
+                    retained_weather = []
+                    for item in getattr(cause, attribute):
+                        if re.search(r"\b(?:weather context|open-meteo)\b", item, re.I):
+                            notes.append(f"{cause.cause}: external weather claim removed; no weather snapshot: {item}")
+                            cause.evidence_strength = "weak"
+                        else:
+                            retained_weather.append(item)
+                    setattr(cause, attribute, retained_weather)
+
             # Move explicit lack-of-information statements out of contradiction.
             # This is intentionally a conservative phrase guard, not semantic analysis.
             retained = []
