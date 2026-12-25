@@ -11,7 +11,7 @@ from components.weather import render_town_search, select_weather_location
 from components.soil import render_soil_inputs
 from tools.soil import parse_soil_input, SoilInputError
 from services.crop_catalog import CROP_LABELS
-from services.database import Database, DatabaseAccessError
+from services.database import Database, DatabaseAccessError, DatabaseUnavailableError
 from services.investigation import (
     InvestigationInput,
     InvestigationInputError,
@@ -97,6 +97,7 @@ def _save_investigation(
     investigation: InvestigationInput,
     report,
     image_records: list[tuple[str, str, bytes]],
+    request_id: str,
 ) -> dict:
     return database.create_investigation(
         farmer_id=farmer_id,
@@ -111,6 +112,7 @@ def _save_investigation(
         language=investigation.language,
         report=report,
         image_records=image_records,
+        request_id=request_id,
     )
 
 
@@ -129,6 +131,7 @@ def _finish_pending(*, database: Database, farmer_id: str, pending: dict) -> Non
     # A database failure must not require another Gemma request.
     retrying = pending.get("finalize_requested", False)
     pending["finalize_requested"] = True
+    pending.setdefault("save_request_id", uuid4().hex)
     report = pending["report"]
     if report.missing_information or report.follow_up_questions:
         report = report.model_copy(update={"expert_review_required": True})
@@ -140,8 +143,9 @@ def _finish_pending(*, database: Database, farmer_id: str, pending: dict) -> Non
             investigation=pending["investigation"],
             report=report,
             image_records=pending["image_records"],
+            request_id=pending["save_request_id"],
         )
-    except (sqlite3.Error, DatabaseAccessError):
+    except (sqlite3.Error, DatabaseAccessError, DatabaseUnavailableError):
         st.error("The report could not be saved. Use Retry save to try again.")
         st.session_state["pending_follow_up"] = pending
         if not retrying:
@@ -441,6 +445,8 @@ def render() -> None:
             if camera_image is not None:
                 selected_uploads.insert(0, camera_image)
             image_bytes = prepare_uploaded_images(selected_uploads)
+            if database.backend == "postgres" and sum(map(len, image_bytes)) > 10 * 1024 * 1024:
+                raise InvestigationInputError("Cloud cases support up to 10 MiB total image data. Use smaller sample photos.")
             soil = parse_soil_input(raw_soil)
             investigation = _input_from_state(
                 crop=field["crop"],
@@ -511,9 +517,9 @@ def render() -> None:
                 f"The investigation report failed validation: {error} "
                 "No successful case was created."
             )
-        except (sqlite3.Error, DatabaseAccessError):
+        except (sqlite3.Error, DatabaseAccessError, DatabaseUnavailableError):
             st.error(
-                "The investigation could not be saved to the local database. "
+                "The investigation could not be saved to the configured database. "
                 "Your input remains on screen."
             )
 

@@ -13,8 +13,8 @@ No provider credentials, private corpus, or paid plan are committed.
 - Google Gemini Developer API, candidate `gemini-3.1-flash-lite`, for both
   existing model calls; this is **not** the same model as local Gemma 4 12B.
   API access/quotas, JSON schema compatibility and quality must pass live tests.
-- Keep SQLite for isolated disposable demo cases initially. Do not promise
-  durable case storage until a persistent volume or hosted database is integrated.
+- Keep SQLite for isolated disposable demo cases by default. Optional hosted
+  PostgreSQL is implemented; provision and verify before claiming durability.
 - Preserve the SQLite RAG retriever. Select the separate `cloud_demo` profile
   for 14 short original summaries of linked agricultural references across six crops.
   The local corpus remains unchanged and is not uploaded. The demo notes are
@@ -46,7 +46,7 @@ GEMINI_API_KEY = "replace privately"
 
 Use a new disposable demo database, not a copy of the local farmer database.
 The hosted-demo flag overrides the development login and restricts authenticated
-users to a server-side list of verified Google email addresses. The database
+users to a server-side list of verified Google email addresses. The default SQLite database
 is not durable on a free ephemeral host; this is intentionally a restricted
 capstone demo, not production. Set the Google OAuth secrets in the same
 private configuration. See `.streamlit/cloud_secrets.toml.example`.
@@ -97,7 +97,7 @@ In Advanced settings > Secrets, enter the actual private values using
 web client's authorized redirect URI must match the deployed URL exactly
 with the suffix `/oauth2callback`. The app must not expose a development login
 or allow unauthorised accounts. Do not enable billing. A free-hosted application
-can sleep or restart and the demo database is disposable.
+can sleep or restart; without persistent configuration the SQLite demo database is disposable.
 
 References:
 - https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy
@@ -138,3 +138,9 @@ inputs without automatic classification or fertilizer recommendations. Soil
 data travel through the existing consent-protected hosted analysis request
 and are saved in the case report. No new secret, external soil service or
 database migration is required. See [soil intelligence](soil-intelligence.md).
+
+## Persistent case storage
+
+See [persistent database setup](persistent-database.md). PostgreSQL is opt-in;
+no existing records are migrated, and configured database failures do not fall
+back to SQLite. Live provision, smoke and restart verification are required.

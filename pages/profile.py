@@ -7,7 +7,7 @@ from services.database import Database
 def render() -> None:
     render_page_header(
         "Farmer Profile",
-        "Keep your local profile details up to date.",
+        "Keep your profile details up to date.",
         eyebrow="Your account",
     )
 

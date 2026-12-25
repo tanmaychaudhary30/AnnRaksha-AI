@@ -1,3 +1,5 @@
+from contextlib import nullcontext
+from functools import wraps
 from datetime import datetime
 from pathlib import Path
 import json
@@ -16,7 +18,27 @@ class DatabaseAccessError(Exception):
     """Raised when a requested record does not belong to the farmer."""
 
 
+class DatabaseUnavailableError(Exception):
+    """Sanitized failure from the configured persistent backend."""
+
+
+def _scoped_operation(method):
+    @wraps(method)
+    def scoped(self, *args, **kwargs):
+        with self._operation():
+            return method(self, *args, **kwargs)
+    return scoped
+
+
 class Database:
+    backend = "sqlite"
+
+    def _operation(self):
+        return nullcontext()
+
+    def _begin_write(self):
+        self.connection.execute("BEGIN")
+
     def __init__(self, db_path: str | Path | None = None) -> None:
         configured_path = db_path or os.getenv("ANNRAKSHA_DB_PATH")
         self.db_path = Path(configured_path) if configured_path else DEFAULT_DB_PATH
@@ -119,6 +141,7 @@ class Database:
     def _now() -> str:
         return datetime.now().isoformat(timespec="seconds")
 
+    @_scoped_operation
     def ensure_farmer(self, user: dict[str, Any]) -> dict[str, Any]:
         now = self._now()
         farmer_id = str(user["id"])
@@ -133,7 +156,6 @@ class Database:
             ) VALUES (?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 email = excluded.email,
-                name = excluded.name,
                 picture = excluded.picture,
                 updated_at = excluded.updated_at
             """,
@@ -142,6 +164,7 @@ class Database:
         self.connection.commit()
         return self.get_farmer(farmer_id)
 
+    @_scoped_operation
     def get_farmer(self, farmer_id: str) -> dict[str, Any]:
         row = self.connection.execute(
             "SELECT * FROM farmers WHERE id = ?",
@@ -151,6 +174,7 @@ class Database:
             raise DatabaseAccessError("Farmer profile was not found.")
         return dict(row)
 
+    @_scoped_operation
     def update_farmer(
         self,
         farmer_id: str,
@@ -182,6 +206,7 @@ class Database:
         self.connection.commit()
         return self.get_farmer(farmer_id)
 
+    @_scoped_operation
     def create_field(
         self,
         farmer_id: str,
@@ -219,6 +244,7 @@ class Database:
         self.connection.commit()
         return self.get_field(farmer_id, field_id)
 
+    @_scoped_operation
     def get_field(self, farmer_id: str, field_id: str) -> dict[str, Any]:
         row = self.connection.execute(
             "SELECT * FROM fields WHERE id = ? AND farmer_id = ?",
@@ -230,6 +256,7 @@ class Database:
             )
         return dict(row)
 
+    @_scoped_operation
     def list_fields(self, farmer_id: str) -> list[dict[str, Any]]:
         self.get_farmer(farmer_id)
         rows = self.connection.execute(
@@ -242,6 +269,7 @@ class Database:
         ).fetchall()
         return [dict(row) for row in rows]
 
+    @_scoped_operation
     def create_investigation(
         self,
         *,
@@ -257,15 +285,21 @@ class Database:
         language: str,
         report: InvestigationReport,
         image_records: list[tuple[str, str, bytes]],
+        request_id: str | None = None,
     ) -> dict[str, Any]:
         self.get_farmer(farmer_id)
         self.get_field(farmer_id, field_id)
-        investigation_id = f"ANN-{uuid4().hex[:12].upper()}"
+        # Stable key for a UI save retry after an ambiguous network/commit failure.
+        if request_id is not None:
+            from uuid import UUID
+            investigation_id = f"ANN-{UUID(request_id).hex.upper()}"
+        else:
+            investigation_id = f"ANN-{uuid4().hex[:12].upper()}"
         now = self._now()
 
         try:
-            self.connection.execute("BEGIN")
-            self.connection.execute(
+            self._begin_write()
+            inserted = self.connection.execute(
                 """
                 INSERT INTO investigations (
                     id, farmer_id, field_id, crop, problem_description,
@@ -274,6 +308,7 @@ class Database:
                     status, report_json, retrieved_evidence_json,
                     created_at, updated_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO NOTHING
                 """,
                 (
                     investigation_id,
@@ -298,6 +333,15 @@ class Database:
                 ),
             )
 
+            if inserted.rowcount == 0:
+                # Same request may already have committed. Never return another
+                # farmer's case or overwrite an existing completed report.
+                existing = self.get_investigation(farmer_id, investigation_id)
+                if existing["field_id"] != field_id or existing["crop"] != crop:
+                    raise DatabaseAccessError("Save request does not match the existing case.")
+                self.connection.commit()
+                return existing
+
             for original_name, mime_type, image_data in image_records:
                 self.connection.execute(
                     """
@@ -313,7 +357,7 @@ class Database:
                         original_name,
                         mime_type,
                         len(image_data),
-                        sqlite3.Binary(image_data),
+                        bytes(image_data),
                         now,
                     ),
                 )
@@ -324,6 +368,7 @@ class Database:
 
         return self.get_investigation(farmer_id, investigation_id)
 
+    @_scoped_operation
     def get_investigation(
         self,
         farmer_id: str,
@@ -354,6 +399,7 @@ class Database:
         )
         return result
 
+    @_scoped_operation
     def list_investigations(self, farmer_id: str) -> list[dict[str, Any]]:
         self.get_farmer(farmer_id)
         rows = self.connection.execute(
@@ -369,6 +415,7 @@ class Database:
             for row in rows
         ]
 
+    @_scoped_operation
     def list_field_investigations(
         self,
         farmer_id: str,
@@ -388,6 +435,7 @@ class Database:
             for row in rows
         ]
 
+    @_scoped_operation
     def get_investigation_images(
         self,
         farmer_id: str,

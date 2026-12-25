@@ -53,6 +53,8 @@ def get_current_user() -> dict[str, Any] | None:
             verified = getattr(st.user, "email_verified", False)
             if (verified is not True or email not in _allowed_emails()):
                 return None
+        if is_hosted_demo() and not getattr(st.user, "sub", None):
+            return None
         user_id = getattr(st.user, "sub", None) or getattr(
             st.user,
             "email",
@@ -77,7 +79,7 @@ def render_auth_gate() -> dict[str, Any] | None:
     st.title("AnnRaksha AI")
     if is_hosted_demo():
         st.write("Sign in with an approved Google account to access the capstone demo.")
-        st.caption("Sample data only. Demo records can be reset when the hosting service restarts.")
+        st.caption("Use non-sensitive sample data only. Sign-in account information is stored with the profile.")
         if not _allowed_emails():
             st.error("The demo access list is not configured.")
             st.stop()

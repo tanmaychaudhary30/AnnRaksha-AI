@@ -4,7 +4,8 @@ import sqlite3
 from components.navigation import render_sidebar_brand, render_sidebar_navigation
 from components.style import apply_global_styles
 from services.auth import get_current_user, render_auth_gate, is_hosted_demo
-from services.database import Database, DatabaseAccessError
+from services.database import DatabaseAccessError, DatabaseUnavailableError
+from services.postgres import open_database
 
 
 st.set_page_config(
@@ -20,13 +21,24 @@ render_sidebar_brand()
 current_user = get_current_user()
 if current_user is None:
     render_auth_gate()
+    st.stop()
 
+# Never retain previous-account form values, images, or pending reports.
+previous_db = st.session_state.pop("database", None)
+if previous_db is not None:
+    previous_db.close()
+if st.session_state.get("farmer_id") not in (None, current_user["id"]):
+    st.session_state.clear()
+
+database = None
 try:
-    database = Database()
+    database = open_database(current_user)
     farmer = database.ensure_farmer(current_user)
-except (sqlite3.Error, DatabaseAccessError):
+except (sqlite3.Error, DatabaseAccessError, DatabaseUnavailableError):
+    if database is not None:
+        database.close()
     st.error(
-        "The local database is unavailable. Please check the database "
+        "The configured database is unavailable. Please check the database "
         "configuration and try again."
     )
     st.stop()
@@ -34,7 +46,19 @@ st.session_state["farmer_id"] = farmer["id"]
 st.session_state["database"] = database
 
 if is_hosted_demo():
-    st.info("Capstone cloud demo • use non-sensitive sample data only. Case history may be lost on a hosting restart. Agricultural evidence is limited and requires expert review.")
+    storage_message = (
+        "Completed records use persistent PostgreSQL storage. Unfinished investigations can be lost on restart."
+        if database.backend == "postgres" else
+        "Case history may be lost on a hosting restart."
+    )
+    st.info("Capstone cloud demo • use non-sensitive sample data only. " + storage_message
+            + " Agricultural evidence is limited and requires expert review.")
+    st.sidebar.caption("Storage: " + ("Cloud PostgreSQL" if database.backend == "postgres" else "Temporary SQLite"))
+    if st.sidebar.button("Sign out", key="annraksha_signout"):
+        database.close()
+        st.session_state.clear()
+        st.logout()
+        st.stop()
 
 dashboard = st.Page(
     "pages/dashboard.py",
@@ -94,4 +118,8 @@ render_sidebar_navigation(platform_pages)
 navigation = st.navigation(
     platform_pages
 )
-navigation.run()
+try:
+    navigation.run()
+except (sqlite3.Error, DatabaseAccessError, DatabaseUnavailableError):
+    st.error("The configured database could not complete this request. Please retry; "
+             "no alternate database was selected.")

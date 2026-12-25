@@ -6,6 +6,8 @@ import os
 import sys
 
 from services.rag import RAGIndex
+from services.postgres import database_backend, PostgresSettings
+from services.database import DatabaseUnavailableError
 from services.knowledge_base import rag_profile
 from tools.model_client import model_backend, model_label
 
@@ -35,6 +37,13 @@ def main() -> int:
                     print(f"Cloud demo evidence: {len(chunks)} notes across {len({c.crop for c in chunks})} crops.")
     except (OSError, ValueError) as error:
         blockers.append(f"Knowledge profile unavailable: {error}")
+    try:
+        backend = database_backend()
+        if backend == "postgres":
+            PostgresSettings.from_environment()
+        print("Case database:", backend, "(configuration only; connection not tested)")
+    except DatabaseUnavailableError:
+        blockers.append("Persistent database configuration incomplete or invalid.")
     print("Configured inference:", model_label())
     for blocker in blockers:
         print("BLOCKER:", blocker)

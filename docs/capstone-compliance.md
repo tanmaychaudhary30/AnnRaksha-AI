@@ -17,7 +17,7 @@ test scenarios. Custom Python workflows are permitted.
 | Supervisor/autonomy | `services/investigation.py`, `SupervisorPolicy` | Bounded conditional retrieval retry, question selection and review route; not open-ended planning |
 | Two tools | Multimodal inference, `services/rag.py` case retrieval and optional `tools/weather.py` regional context and `tools/soil.py` structured soil review | Actual baseline invocation; scenario tests simulate model and run bundled RAG |
 | RAG / operational data | Local PDF-derived corpus and cloud note profile | Cloud 14 notes, six crops; no expert verification or semantic search guarantee |
-| Memory/state | `services/database.py`, `pages/new_investigation.py` | Case state, history and unchanged-image reuse; cloud storage disposable |
+| Memory/state | `services/database.py`, `pages/new_investigation.py` | Case state, history and unchanged-image reuse; optional cloud PostgreSQL; live verification pending |
 | UI | Streamlit pages | Baseline dashboard and tomato report observed |
 | Validation | `tools/schemas.py`, category rules and ValidationAgent | Schema, crop, unconfirmed status, citation range, conservative ranking; hosted same-model claim review, not independent verification |
 | Human oversight | Expert-review flag, no treatment authorization, farmer-controlled finalization | Explicit not-reviewed warning; real expert assignment, submission and approval still pending |
@@ -46,7 +46,7 @@ route to a real agronomist, prescribe treatment, or confirm a diagnosis.
 
 Soil and nutrient measurements: optional structured inputs covering the 12 Soil Health Card parameters, original units, source, date and reported ratings. Deterministic completeness and marker checks; no verified laboratory access, automatic deficiency thresholds or regional proxy substitution. Live deployment verification pending. Regional weather: optional Open-Meteo public-town lookup, modeled recent and forecast context persisted separately; simulated tests passed and live provider smoke passed on 25 Dec 2026; deployed case verification remains pending. No on-farm measurements or weather alerts. Expert handoff: not implemented. The hosted same-model review is not independent semantic verification, and
 it does not check contradictions or uncited statements. Local inference keeps
-its rule-only validation. Persistent cloud storage remains future work. English/Hindi voice input (hosted only) and local-device voice playback have been implemented for investigation intake and results; live verification remains pending. Do not claim unimplemented or unverified capabilities.
+its rule-only validation. Persistent cloud storage via optional PostgreSQL is implemented; provisioning and live restart/isolation verification remain pending. English/Hindi voice input (hosted only) and local-device voice playback have been implemented for investigation intake and results; live verification remains pending. Do not claim unimplemented or unverified capabilities.
 
 ## Baseline screenshots
 

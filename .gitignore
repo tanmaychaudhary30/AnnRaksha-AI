@@ -243,3 +243,6 @@ rag/rag_index.sqlite3
 
 # Local metadata backups
 rag/metadata/*_backup.csv
+
+# Generated private PostgreSQL deployment credentials
+.streamlit/postgres-secrets.toml

@@ -26,7 +26,9 @@ expert-reviewed.
 The restricted sample-only cloud baseline at commit `980a8cb` completed a
 tomato investigation on 25 December 2026 (user-supplied runtime evidence).
 This is not verification of the changes in this revision. Cloud data may be
-lost when hosting restarts.
+lost when hosting restarts if using the default temporary SQLite backend.
+An optional persistent PostgreSQL backend is implemented; live setup and verification
+are required. See [persistent database](docs/persistent-database.md).
 
 ## Local development
 
@@ -155,13 +157,13 @@ Local Ollama remains the default. An opt-in Google-hosted model client is
 available for sample-only demonstrations; it requires separate credentials and
 account-specific live verification. See [cloud deployment prerequisites](docs/cloud-deployment.md).
 The prior baseline was deployed as a restricted sample-only cloud demo. Access
-requires approval; cloud storage is not persistent. The new revision requires
+requires approval; persistent cloud storage is optional and must be configured. The new revision requires
 regression and live scenario verification before updating that deployment.
 
 ## Limitations and future work
 
 Prioritize live verification of regional weather and structured soil/nutrient context for
-PS11, durable cloud storage, actual agronomist review, improved multilingual
+PS11, live persistent cloud storage verification, actual agronomist review, improved multilingual
 search. English/Hindi voice assistance is available in the investigation workflow; see [voice assistance](docs/voice-assistance.md) for device/provider limits and consent requirements. The optional weather API provides regional model estimates, not field-level observations. Soil input supports the 12 Soil Health Card parameters with source provenance, original units and user-reported ratings; no external plot-level soil API is called. No pesticide/fertilizer prescription, confirmed diagnosis, or verified
 expert consultation is produced. Data.gov.in market-price features are outside
 the immediate PS11 scope. Free-tier inference and hosting availability can vary;

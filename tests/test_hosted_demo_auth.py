@@ -24,3 +24,8 @@ class HostedDemoAuthTests(unittest.TestCase):
         with patch.dict(os.environ, {"ANNRAKSHA_HOSTED_DEMO": "true"}, clear=True), patch("services.auth.st") as st:
             st.user = SimpleNamespace(is_logged_in=True, email="approved@example.com", email_verified=True, sub="sample-id")
             self.assertIsNone(get_current_user())
+
+    def test_hosted_account_without_stable_subject_is_denied(self):
+        with patch.dict(os.environ, {"ANNRAKSHA_HOSTED_DEMO": "true", "ANNRAKSHA_DEMO_ALLOWED_EMAILS": "approved@example.com"}, clear=True), patch("services.auth.st") as st:
+            st.user = SimpleNamespace(is_logged_in=True, email="approved@example.com", email_verified=True)
+            self.assertIsNone(get_current_user())
