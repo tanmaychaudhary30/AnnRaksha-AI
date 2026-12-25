@@ -98,6 +98,10 @@ def render_investigation_report(report: InvestigationReport) -> None:
             f"{'Yes' if report.expert_review_required else 'No'}"
         )
 
+        if report.expert_review_required:
+            st.warning("Expert review is required. No expert review or consultation has "
+                       "been completed by this application. Do not use the report as "
+                       "authorization for treatment.")
         st.subheader("Missing information")
         if report.missing_information:
             for item in report.missing_information:

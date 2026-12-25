@@ -1,8 +1,10 @@
 # Independent cloud deployment — feasibility branch
 
 The existing local MVP remains the default (Ollama/Gemma 4 12B).
-This branch adds an opt-in Google-hosted Gemini client, not a live deployment.
-No provider account, API key, corpus upload or paid plan is provisioned here.
+This branch adds an opt-in Google-hosted Gemini client. The user deployed the
+prior baseline `980a8cb` as a restricted sample-only Streamlit Cloud demo and
+completed one tomato investigation. New revisions need live verification.
+No provider credentials, private corpus, or paid plan are committed.
 
 ## Candidate architecture
 

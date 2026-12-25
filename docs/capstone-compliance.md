@@ -1,0 +1,59 @@
+# Capstone alignment — PS11
+
+Project: AnnRaksha AI (अन्नरक्षा), Agriculture / Precision Agriculture.
+Reference: supplied *Agentic AI Capstone Project Guidelines* (sections 4, 6–8,
+11), *ProblemStatements-Capstone Project-AgenticAI* (PS11), and the project
+master handoff. These documents specify a functional individual MVP,
+three specialized roles, two tools, multi-step execution, relevant RAG/state,
+validation, human oversight where required, and at least five realistic
+test scenarios. Custom Python workflows are permitted.
+
+## Requirement / evidence map
+
+| Requirement | Implementation | Verification / limitation |
+|---|---|---|
+| LLM | `tools/model_client.py` Gemma or Gemini | Both used in baseline investigations; new revision not live-tested |
+| Three specialized roles | `services/agents.py` observation, investigation, validation | Separate vision/text calls; validation uses rules, not a third autonomous LLM |
+| Supervisor/autonomy | `services/investigation.py`, `SupervisorPolicy` | Bounded conditional retrieval retry, question selection and review route; not open-ended planning |
+| Two tools | Multimodal inference and `services/rag.py` case retrieval | Actual baseline invocation; scenario tests simulate model and run bundled RAG |
+| RAG / operational data | Local PDF-derived corpus and cloud note profile | Cloud 14 notes, six crops; no expert verification or semantic search guarantee |
+| Memory/state | `services/database.py`, `pages/new_investigation.py` | Case state, history and unchanged-image reuse; cloud storage disposable |
+| UI | Streamlit pages | Baseline dashboard and tomato report observed |
+| Validation | `tools/schemas.py`, category rules and ValidationAgent | Schema, crop, unconfirmed status, citation range, conservative ranking; semantic proof absent |
+| Human oversight | Expert-review flag, no treatment authorization, farmer-controlled finalization | Explicit not-reviewed warning; real expert assignment, submission and approval still pending |
+| Explainability | Report and persisted action trace | Evidence, observations, inputs and limitations; no private reasoning |
+| Five realistic scenarios | [Scenario checklist](test-scenarios.md), `tests/test_capstone_scenarios.py` | Six repeatable simulated workflow scenarios plus guard tests; real model scenario suite incomplete |
+| Repository / documentation | README, requirements, env example, Mermaid flow, cloud guide | Source and setup tracked; credentials and private corpus excluded |
+| Working prototype | Baseline `980a8cb`, 25 Dec 2026 | One hosted sample tomato report completed; re-test this revision before rollout |
+
+## Actual workflow
+
+See the Mermaid architecture in [README](../README.md#agentic-investigation-workflow).
+The supervisor checks inputs, obtains or reuses image observations, invokes
+crop-specific retrieval, and performs at most one narrower search when needed.
+The Investigation Agent receives structured observations and eligible retrieved
+sources (not the original images). The Validation Agent applies rules, validates
+numbered references and ranks causes conservatively. The supervisor chooses one
+new proposed follow-up or returns the incomplete report for human review. The UI
+limits successful follow-up rounds to three and permits the farmer to finalize.
+The system saves the report, photos, references and action trace; it does not
+route to a real agronomist, prescribe treatment, or confirm a diagnosis.
+
+## PS11 capability gaps (tracked separately from software compliance)
+
+Soil and nutrient measurements: not structurally analyzed. Weather: not
+fetched. Expert handoff: not implemented. The qualitative source-reference check
+is not semantic verification. Persistent cloud storage and speech accessibility
+are future work. Do not claim these capabilities until implemented and tested.
+
+## Baseline screenshots
+
+The following sample-only user-supplied images show the **previous** deployed
+baseline, not results of the current changes.
+
+![Unconfirmed competing causes](screenshots/cloud-baseline-hypotheses.webp)
+
+![Uncertainty, follow-up and retrieved source](screenshots/cloud-baseline-evidence.webp)
+
+The earlier missing-confirmation contradiction is visible in the first image;
+the new guard addresses explicit phrases but requires live retesting.

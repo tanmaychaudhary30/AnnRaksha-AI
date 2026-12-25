@@ -1,6 +1,7 @@
 """Specialized crop investigation roles; one shared configured model, no new dependencies."""
 
 import re
+import unicodedata
 from typing import TYPE_CHECKING
 
 from tools.category_rules import check_category
@@ -85,20 +86,46 @@ class ValidationAgent:
             category = check_category(cause)
             if category["status"] == "needs_review":
                 notes.append(f"{cause.cause}: category needs expert review.")
+                cause.evidence_strength = "weak"
             if re.search(r"\bor\b", cause.cause, re.I):
                 notes.append(f"{cause.cause}: may combine distinct alternatives.")
                 cause.evidence_strength = "weak"
-            refs = [
-                int(number)
-                for item in cause.supporting_evidence + cause.contradicting_evidence
-                for number in re.findall(r"\bevidence\s+(\d+)\b", item, re.I)
-            ]
+
+            # Move explicit lack-of-information statements out of contradiction.
+            # This is intentionally a conservative phrase guard, not semantic analysis.
+            retained = []
+            for item in cause.contradicting_evidence:
+                if re.search(
+                    r"\b(?:not confirmed|not provided|not available|not assessed|"
+                    r"not checked|not measured|unknown|no information|no data|"
+                    r"no evidence provided)\b", item, re.I,
+                ):
+                    report.missing_information.append(item)
+                    notes.append(f"{cause.cause}: missing confirmation is not a contradiction.")
+                else:
+                    retained.append(item)
+            cause.contradicting_evidence = retained
+
+            def refs_in(items):
+                return [
+                    int(number)
+                    for item in items
+                    for number in re.findall(r"\bevidence\s+(\d+)\b", item, re.I)
+                ]
+
+            support_refs = refs_in(cause.supporting_evidence)
+            refs = support_refs + refs_in(cause.contradicting_evidence)
             if any(number < 1 or number > evidence_count for number in refs):
                 notes.append(f"{cause.cause}: invalid numbered evidence reference.")
                 cause.evidence_strength = "weak"
-            if not evidence_count:
+            if not any(1 <= number <= evidence_count for number in support_refs):
+                notes.append(f"{cause.cause}: no traceable numbered source in supporting evidence.")
                 cause.evidence_strength = "weak"
-
+            elif cause.evidence_strength == "strong":
+                # A valid reference is not proof that it supports the claim.
+                cause.evidence_strength = "moderate"
+                notes.append(f"{cause.cause}: strong evidence requires independent review.")
+        report.missing_information = list(dict.fromkeys(report.missing_information))
         report.possible_causes.sort(key=lambda cause: self._STRENGTH[cause.evidence_strength])
         report.expert_review_required = True
         report.validation_notes = notes + [
@@ -106,3 +133,39 @@ class ValidationAgent:
             "support or a diagnosis. Ranked strengths are qualitative, not probabilities."
         ]
         return report
+
+
+def _question_key(question: str) -> str:
+    """Normalize punctuation and whitespace without discarding Hindi vowel marks."""
+    return " ".join(
+        "".join(" " if unicodedata.category(char).startswith("P") else char
+                for char in unicodedata.normalize("NFKC", question).casefold()).split()
+    )
+
+
+class SupervisorPolicy:
+    """Bounded, inspectable decisions based on evidence, observation and case history."""
+
+    def choose_next_action(
+        self, report: InvestigationReport, *,
+        investigation: "InvestigationInput",
+    ) -> tuple[str, str]:
+        previous = {
+            _question_key(line.partition(":")[2])
+            for line in investigation.additional_context.splitlines()
+            if line.startswith("Follow-up question:")
+        }
+        candidates = list(report.follow_up_questions)
+        report.follow_up_questions = []
+        for question in candidates:
+            key = _question_key(question)
+            if key and key not in previous:
+                report.follow_up_questions = [question.strip()]
+                break
+        if not report.missing_information:
+            report.follow_up_questions = []
+        if report.follow_up_questions:
+            return "Request additional information", "One unanswered model-selected question."
+        if previous and candidates:
+            return "Finalize for expert review", "No new useful question; avoid repeating prior requests."
+        return "Finalize for expert review", "No further question available; preserve uncertainty."

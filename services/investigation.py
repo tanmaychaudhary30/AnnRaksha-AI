@@ -6,7 +6,7 @@ from typing import Any
 from uuid import uuid4
 
 from services.case_store import add_case
-from services.agents import ObservationAgent, InvestigationAgent, ValidationAgent
+from services.agents import ObservationAgent, InvestigationAgent, ValidationAgent, SupervisorPolicy
 from services.crop_catalog import CROP_LABELS
 from services.rag import RAGIndex
 from tools.category_rules import check_category
@@ -175,10 +175,10 @@ Rules:
 12. Return a structured investigation report.
 13. Write report strings in the requested response language.
 14. Give one distinct cause per hypothesis. Cite a numbered passage only for
-    a claim it actually supports. A disease listing is not a symptom description.
+    a claim it actually supports. Use the literal marker EVIDENCE followed by its number even in Hindi. A disease listing is not a symptom description.
 15. Contradictions must oppose that specific hypothesis, not another cause.
     Missing information is not contradiction. Prefer concise evidence statements.
-16. Ask the single highest-priority follow-up question if needed. All cases
+16. Ask the single highest-priority unanswered follow-up question if needed. Do not repeat a question already asked, even if the answer was unknown. All cases
     remain inconclusive and will be evaluated by the Validation Agent.
 """.strip()
 
@@ -249,6 +249,7 @@ class InvestigationService:
         self.observation_agent = ObservationAgent(model_client)
         self.investigation_agent = InvestigationAgent(model_client)
         self.validation_agent = ValidationAgent()
+        self.policy = SupervisorPolicy()
 
     def _retrieve_evidence(
         self,
@@ -272,7 +273,10 @@ class InvestigationService:
                 "Crop-specific evidence retrieval failed."
             ) from error
 
-        return tuple(evidence)
+        # A retriever is a tool, not a trust boundary. Never forward unrelated
+        # crop records or uncertain passages even if the tool returns them.
+        return tuple(item for item in evidence
+                     if item.crop == investigation.crop and not item.uncertain)
 
     def investigate(
         self,
@@ -334,8 +338,27 @@ class InvestigationService:
         trace.append(AgentStep(
             role="Investigation Agent",
             action="Search crop-specific SQLite evidence using farmer and visual symptoms",
-            outcome=f"{len(evidence)} candidate passage(s) retrieved.",
+            outcome=f"{len(evidence)} eligible candidate passage(s) retrieved.",
         ))
+        # If the combined query yields no eligible passage, try one narrower
+        # visual-only query, if visual symptoms exist. No unbounded retries.
+        if not evidence and visual.symptoms:
+            visual_query = " ".join(item.strip() for item in visual.symptoms if item.strip())
+            if visual_query:
+                try:
+                    candidates = self.rag_index.retrieve_case_evidence(
+                        visual_query, symptom_query=visual_query,
+                        crop=investigation.crop, limit=self.retrieval_limit,
+                    )
+                except (sqlite3.Error, OSError, ValueError) as error:
+                    raise RetrievalError("Crop-specific evidence retrieval failed.") from error
+                evidence = tuple(item for item in candidates
+                                 if item.crop == investigation.crop and not item.uncertain)
+                trace.append(AgentStep(
+                    role="Supervisor",
+                    action="Retry retrieval with visible symptoms only",
+                    outcome=f"{len(evidence)} eligible candidate passage(s) retrieved.",
+                ))
         prompt = build_investigation_prompt(investigation, evidence, visual=visual)
         draft = self.investigation_agent.analyze(prompt)
         trace.append(AgentStep(
@@ -353,7 +376,7 @@ class InvestigationService:
             ],
             possible_causes=draft.possible_causes,
             missing_information=draft.missing_information,
-            follow_up_questions=draft.follow_up_questions[:1],
+            follow_up_questions=draft.follow_up_questions,
             diagnosis_status="inconclusive",
             expert_review_required=True,
             treatment_recommendation=None,
@@ -361,6 +384,11 @@ class InvestigationService:
             image_quality=visual.image_quality,
             visual_input_fingerprint=fingerprint,
         )
+        if not any(item.source == "image_derived" for item in report.observations):
+            notice = ("विश्वसनीय दृश्य लक्षण नहीं मिले; अधिक स्पष्ट फोटो की आवश्यकता है।"
+                      if investigation.language == "hi" else
+                      "No reliable visible symptoms identified; clearer crop photos are needed.")
+            report.missing_information.append(notice)
         report = self.validation_agent.validate(report, selected_crop=investigation.crop)
         trace.append(AgentStep(
             role="Validation Agent",
@@ -368,13 +396,8 @@ class InvestigationService:
             outcome="Ranked unconfirmed hypotheses; expert review required. "
                     "Semantic evidence support not independently verified.",
         ))
-        trace.append(AgentStep(
-            role="Supervisor",
-            action="Choose next investigation action",
-            outcome="Request a follow-up or allow farmer finalization."
-                    if report.follow_up_questions and report.missing_information
-                    else "Report ready for farmer review.",
-        ))
+        action, outcome = self.policy.choose_next_action(report, investigation=investigation)
+        trace.append(AgentStep(role="Supervisor", action=action, outcome=outcome))
         report.agent_trace = trace
         return report
 

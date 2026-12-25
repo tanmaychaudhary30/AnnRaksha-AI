@@ -1,6 +1,32 @@
 # AnnRaksha-AI
 
-AnnRaksha AI is a local crop-health investigation and decision-support MVP.
+**AnnRaksha AI (अन्नरक्षा)** — हर फसल की सेहत, अब AI की नज़र में।
+
+An individual Agentic AI capstone prototype in Agriculture / Precision Agriculture
+for **PS11 — AI-Based Crop Disease, Pest & Nutrient Investigation System**.
+Farmers and agricultural advisors need to distinguish competing causes of
+similar crop symptoms before intervention; a picture alone is insufficient.
+The objective is to gather observations and agricultural evidence, compare
+unconfirmed hypotheses, identify missing information and require expert review.
+The platform supports rice, wheat, maize, chickpea, tomato and rapeseed mustard.
+It is decision support, not a diagnostic or treatment authority.
+
+The local mode uses Python, Streamlit, SQLite, Pydantic and Ollama/Gemma 4 12B.
+The optional cloud demo uses Streamlit Community Cloud and Google's hosted Gemini
+Flash-Lite through the same investigation contracts. SQLite FTS5 retrieves
+crop-specific agricultural materials, using the local PDF-derived corpus or
+14 source-linked cloud demo notes. The cloud notes are limited and not
+expert-reviewed.
+
+- [Capstone compliance and architecture](docs/capstone-compliance.md)
+- [Scenario tests and manual evaluation checklist](docs/test-scenarios.md)
+- [Cloud deployment and configuration](docs/cloud-deployment.md)
+- [Cloud baseline evidence](docs/screenshots/cloud-baseline-evidence.webp)
+
+The restricted sample-only cloud baseline at commit `980a8cb` completed a
+tomato investigation on 25 December 2026 (user-supplied runtime evidence).
+This is not verification of the changes in this revision. Cloud data may be
+lost when hosting restarts.
 
 ## Local development
 
@@ -71,7 +97,7 @@ retry is performed.
 
 ## Agentic investigation workflow
 
-The application uses one local Gemma model through separate specialized roles.
+The application uses one configured model (local Gemma or hosted Gemini) through separate specialized roles.
 A Python supervisor coordinates the workflow rather than running independent
 models concurrently.
 
@@ -79,11 +105,16 @@ models concurrently.
 flowchart TD
     A[Farmer input and photos] --> B[Supervisor]
     B --> C[Observation Agent: vision model]
-    C --> D[Investigation Agent: SQLite RAG and text model]
+    C --> R[Crop-specific SQLite RAG]
+    R --> Q{Eligible passages found?}
+    Q -->|Yes| D[Investigation Agent: text model]
+    Q -->|No, visible symptoms available| S[Supervisor: one narrower retrieval attempt]
+    S --> D
+    Q -->|No visual evidence| D
     D --> E[Validation Agent: rule checks and qualitative ranking]
     E --> F{More information needed?}
     F -->|Yes, up to 3 answers| G[Farmer follow-up or finalize]
-    G -->|Answer| D
+    G -->|Answer| B
     G -->|Finalize| H[Unconfirmed report and SQLite case history]
     F -->|No| H
 ```
@@ -95,9 +126,14 @@ flowchart TD
   model call. Source passages are attached by the backend.
 - Validation Agent checks crop consistency, categories, evidence reference
   ranges and uncertainty, ranks qualitative evidence strength and flags issues.
-  It does not independently establish semantic support or diagnostic accuracy.
+  It moves explicit missing-confirmation phrases out of contradiction, requires
+  traceable numbered supporting references for moderate strength, and caps strong
+  labels at moderate. It does not independently establish semantic support or
+  diagnostic accuracy.
 - Supervisor controls the stages; the existing UI enforces the three-round follow-up limit.
-  The saved report includes an inspectable action trace, not hidden reasoning.
+  It selects an unanswered proposed question or finalizes for review, and
+  tries one narrower visual-only search on empty eligible retrieval. The saved
+  report includes an inspectable action trace, not hidden reasoning.
 
 The prototype requests agricultural expert review; it does not actually book or
 route an expert consultation. It does not prescribe treatment, confirm disease,
@@ -109,5 +145,17 @@ follow-up answers reuse visual observations and require one analysis request.
 
 Local Ollama remains the default. An opt-in Google-hosted model client is
 available for sample-only demonstrations; it requires separate credentials and
-live verification. See [cloud deployment prerequisites](docs/cloud-deployment.md).
-This does not yet provide a deployed URL or persistent cloud database.
+account-specific live verification. See [cloud deployment prerequisites](docs/cloud-deployment.md).
+The prior baseline was deployed as a restricted sample-only cloud demo. Access
+requires approval; cloud storage is not persistent. The new revision requires
+regression and live scenario verification before updating that deployment.
+
+## Limitations and future work
+
+Prioritize structured soil/nutrient analysis and verified weather evidence for
+PS11, durable cloud storage, actual agronomist review, improved multilingual
+search and English/Hindi voice accessibility. No weather or soil API is currently
+called. No pesticide/fertilizer prescription, confirmed diagnosis, or verified
+expert consultation is produced. Data.gov.in market-price features are outside
+the immediate PS11 scope. Free-tier inference and hosting availability can vary;
+use synthetic or non-sensitive sample data only in the hosted demo.
