@@ -13,10 +13,11 @@ No provider account, API key, corpus upload or paid plan is provisioned here.
   API access/quotas, JSON schema compatibility and quality must pass live tests.
 - Keep SQLite for isolated disposable demo cases initially. Do not promise
   durable case storage until a persistent volume or hosted database is integrated.
-- Preserve the SQLite RAG retriever; the extracted files must be supplied
-  privately by an authorized owner, with permission for cloud processing.
-  All source-license statuses in the current tracked registry are unverified.
-  The existing code requires these extracted files to rebuild the index.
+- Preserve the SQLite RAG retriever. Select the separate `cloud_demo` profile
+  for 14 short original summaries of linked agricultural references across six crops.
+  The local corpus remains unchanged and is not uploaded. The demo notes are
+  source-linked factual paraphrases, not verbatim source documents; they have
+  not been reviewed by an agronomist and cover only selected conditions.
 - Secure Google OAuth callback and credentials on the deployed hostname;
   restrict demo access and never enable development login publicly.
 
@@ -32,10 +33,21 @@ as environment variables by Streamlit):
 
 ```toml
 ANNRAKSHA_MODEL_BACKEND = "gemini"
+ANNRAKSHA_RAG_PROFILE = "cloud_demo"
 ANNRAKSHA_GEMINI_MODEL = "gemini-3.1-flash-lite"
 ANNRAKSHA_DEV_MODE = "false"
+ANNRAKSHA_HOSTED_DEMO = "true"
+ANNRAKSHA_DEMO_ALLOWED_EMAILS = "your-approved-google-email@example.com"
+ANNRAKSHA_DB_PATH = "/tmp/annraksha-demo.sqlite3"
 GEMINI_API_KEY = "replace privately"
 ```
+
+Use a new disposable demo database, not a copy of the local farmer database.
+The hosted-demo flag overrides the development login and restricts authenticated
+users to a server-side list of verified Google email addresses. The database
+is not durable on a free ephemeral host; this is intentionally a restricted
+capstone demo, not production. Set the Google OAuth secrets in the same
+private configuration. See `.streamlit/cloud_secrets.toml.example`.
 
 Never commit real keys. Use a separate credential/project with billing disabled
 if zero expenditure is required. Confirm free-tier access before deploying.
@@ -49,11 +61,15 @@ to improve provider products.
 1. Verify current account-specific free model access and quota.
 2. Run live tests for text, images, the actual investigation schema and a full
    synthetic investigation with authorized evidence. Verify quality and failure handling.
-3. Provision a permission-cleared RAG corpus and rebuild the index.
+3. Rebuild and verify the bundled limited cloud note index; review sources and limitations.
 4. Confirm host dependencies, OAuth and controlled demo access.
 5. Choose persistent storage or explicitly label demo storage as disposable.
 6. Test laptop-off availability, follow-ups, case history, privacy and quota failure.
 7. Record five realistic capstone scenarios and limitations.
+
+The `cloud_demo` profile uses a fresh in-memory SQLite FTS5 index per investigation;
+no PDF page number is asserted for web notes (section 1 identifies the note).
+The default local profile still uses the original extracted text files.
 
 Run `python -m scripts.check_cloud_readiness` for a non-network configuration/corpus
 check. A passing check is not proof of production readiness; manual gates apply.
@@ -68,3 +84,20 @@ For a narrowly scoped live check, `python -m scripts.smoke_hosted_inference`
 uses two requests with generated synthetic data only. It consumes provider
 quota and must be run with an explicit hosted backend and private key. It
 does not assess agricultural accuracy.
+
+## Streamlit Community Cloud settings
+
+Select repository `tanmaychaudhary30/AnnRaksha-AI`, branch
+`feature/cloud-deployment`, entry point `app.py`, and an available
+`streamlit.app` subdomain. Prefer Python 3.11 (the locally tested interpreter).
+In Advanced settings > Secrets, enter the actual private values using
+`.streamlit/cloud_secrets.toml.example` as the template. The Google OAuth
+web client's authorized redirect URI must match the deployed URL exactly
+with the suffix `/oauth2callback`. The app must not expose a development login
+or allow unauthorised accounts. Do not enable billing. A free-hosted application
+can sleep or restart and the demo database is disposable.
+
+References:
+- https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy
+- https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management
+- https://docs.streamlit.io/develop/tutorials/authentication/google

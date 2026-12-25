@@ -4,7 +4,7 @@ import re
 import sqlite3
 from typing import Iterator
 
-from services.knowledge_base import load_source_registry
+from services.knowledge_base import (load_source_registry, load_cloud_notes, rag_profile, CLOUD_REVIEW_STATUS)
 from tools.schemas import EvidenceChunk, SupportedCrop
 
 
@@ -68,10 +68,10 @@ RAG_SOURCE_SPECS = (
 )
 
 
-def _source_metadata() -> dict[str, dict[str, str]]:
+def _source_metadata(profile: str = "local") -> dict[str, dict[str, str]]:
     return {
         row["document_id"]: row
-        for row in load_source_registry()
+        for row in load_source_registry(profile)
     }
 
 
@@ -206,8 +206,14 @@ def _build_case_fts_query(query: str, symptom_query: str) -> str | None:
 class RAGIndex:
     def __init__(
         self,
-        db_path: str | Path = DEFAULT_RAG_DB,
+        db_path: str | Path | None = None,
+        *, profile: str | None = None,
     ) -> None:
+        self.profile = profile or rag_profile()
+        if self.profile not in {"local", "cloud_demo"}:
+            raise ValueError("Invalid RAG profile.")
+        if db_path is None:
+            db_path = ":memory:" if self.profile == "cloud_demo" else DEFAULT_RAG_DB
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._connection = sqlite3.connect(str(self.db_path))
@@ -329,7 +335,7 @@ class RAGIndex:
         self,
         source_ids: list[str] | None = None,
     ) -> None:
-        metadata = _source_metadata()
+        metadata = _source_metadata(self.profile)
         selected = set(source_ids) if source_ids else None
         if selected:
             unknown = selected - set(metadata)
@@ -338,6 +344,26 @@ class RAGIndex:
                     f"Unknown source IDs: {', '.join(sorted(unknown))}"
                 )
 
+        if self.profile == "cloud_demo":
+            # Each note is an original summary of a linked web source, not a PDF
+            # excerpt. The required numeric page field is the note's section 1.
+            chunks = [
+                EvidenceChunk(source_id=note["id"], crop=note["crop"],
+                              document_name="AnnRaksha cloud demo note",
+                              source_title=note["title"], publisher=note["publisher"],
+                              authors="", publication_date="", source_url=note["url"],
+                              topics=note["topics"], review_status=CLOUD_REVIEW_STATUS,
+                              license_status="original_summary_not_source_document",
+                              page_start=1, page_end=1, text=note["text"],
+                              cleaned=False, uncertain=False)
+                for note in load_cloud_notes()
+                if selected is None or note["id"] in selected
+            ]
+            with self._connection:
+                self._connection.execute("DELETE FROM rag_chunks_fts")
+                for chunk in chunks:
+                    self._insert_chunk(chunk)
+            return
         self._connection.execute("DELETE FROM rag_chunks_fts")
         for spec in RAG_SOURCE_SPECS:
             if selected is not None and spec.source_id not in selected:
@@ -402,6 +428,21 @@ class RAGIndex:
         if limit < 1:
             raise ValueError("limit must be at least 1.")
         fts_query = _build_case_fts_query(query, symptom_query)
+        if self.profile == "cloud_demo":
+            # Notes are short, symptom-specific and already restricted by crop.
+            # Add only explicit observed symptom words (not arbitrary context).
+            symptom_terms = {
+                "curl": ("curl", "curled", "curling"), "droop": ("droop", "drooped", "drooping"),
+                "spot": ("spot", "spots", "lesion", "lesions"),
+                "hole": ("hole", "holes", "openings"), "whorl": ("whorl", "whorls"),
+                "stripe": ("stripe", "stripes", "striped"), "pustule": ("pustule", "pustules"),
+            }
+            observed = set(re.findall(r"[a-z]+", symptom_query.lower()))
+            variants = dict.fromkeys(term for terms in symptom_terms.values()
+                                     if observed.intersection(terms) for term in terms)
+            if variants:
+                symptom_match = " OR ".join(f'"{term}"' for term in variants)
+                fts_query = f"({fts_query}) OR ({symptom_match})" if fts_query else symptom_match
         if fts_query is None:
             return []
         return self._retrieve_fts(

@@ -120,9 +120,12 @@ def render_investigation_report(report: InvestigationReport) -> None:
             for evidence in report.retrieved_evidence:
                 with st.expander(
                     f"{evidence.source_id} — {evidence.document_name} "
-                    f"page {evidence.page_start}"
+                    f"{'note section' if evidence.source_id.startswith('CLOUD-') else 'page'} {evidence.page_start}"
                 ):
                     st.write(evidence.text)
+                    if evidence.source_id.startswith("CLOUD-"):
+                        st.caption("Original diagnostic summary, not a quotation; expert review pending.")
+                        st.link_button("Read original source", evidence.source_url)
                     st.caption(
                         f"Review: {evidence.review_status} • "
                         f"License: {evidence.license_status}"

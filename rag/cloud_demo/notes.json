@@ -1,0 +1,114 @@
+[
+  {
+    "id": "CLOUD-TOMATO-01", "crop": "tomato",
+    "title": "Tomato bacterial wilt — rapid wilt signs",
+    "publisher": "Tamil Nadu Agricultural University (TNAU)",
+    "url": "https://agritech.tnau.ac.in/crop_protection/tomato_diseases_5.html",
+    "topics": "bacterial wilt; water-soaked soil; stem discoloration",
+    "text": "Consider bacterial wilt when tomato foliage wilts abruptly and the whole plant quickly collapses. Internal brown discoloration and bacterial exudate are additional observations; wet soil can favor the disease. Ask about drainage and symptom progression and request expert examination rather than assuming a pathogen from wilt alone."
+  },
+  {
+    "id": "CLOUD-TOMATO-02", "crop": "tomato",
+    "title": "Tomato early blight — spot pattern",
+    "publisher": "Tamil Nadu Agricultural University (TNAU)",
+    "url": "https://agritech.tnau.ac.in/crop_protection/tomato_diseases_2.html",
+    "topics": "early blight; brown spots; yellow margins",
+    "text": "Early blight is associated with brown leaf lesions marked by nested rings and a yellow halo. Wet, humid weather favors development. Check a close-up for ringed spots; uniform yellowing without lesions is not this characteristic pattern."
+  },
+  {
+    "id": "CLOUD-TOMATO-03", "crop": "tomato",
+    "title": "Tomato whitefly — foliage and insect observations",
+    "publisher": "Tamil Nadu Agricultural University (TNAU)",
+    "url": "https://agritech.tnau.ac.in/crop_protection/tomato/tomato_4.html",
+    "topics": "whitefly; curling; drying; leaf curl virus",
+    "text": "Whitefly feeding is associated with leaves curling downward and becoming dry. The insect can transmit tomato leaf curl disease. Examine leaf undersides for insects and ask whether curling is present; do not treat leaf curl or yellowing by itself as proof of whitefly."
+  },
+  {
+    "id": "CLOUD-TOMATO-04", "crop": "tomato",
+    "title": "Tomato nitrogen deficiency — older foliage",
+    "publisher": "Tamil Nadu Agricultural University (TNAU)",
+    "url": "https://www.agritech.tnau.ac.in/horticulture/plant_nutri/tomato_nitro.html",
+    "topics": "nitrogen deficiency; yellowing; stunted growth",
+    "text": "Low nitrogen can produce yellow-green coloration first in older tomato foliage and slow shoot development. In pronounced cases, the plant looks pale overall. Ask which leaves changed first and request fertilizer history and soil analysis before ranking a nutrient cause more strongly."
+  },
+  {
+    "id": "CLOUD-RICE-01", "crop": "rice",
+    "title": "Rice blast — distinguish lesion shapes",
+    "publisher": "International Rice Research Institute (IRRI)",
+    "url": "https://www.knowledgebank.irri.org/training/fact-sheets/pest-management/diseases/item/blast-leaf-collar",
+    "topics": "blast; pointed leaf lesions; brown spot differential",
+    "text": "Rice leaf blast commonly produces spots that lengthen into a pointed oval, with pale inner tissue and a darker rim. Prolonged moisture on leaves favors the disease. Inspect several spots for shape and their distribution; round brown lesions may instead fit brown spot."
+  },
+  {
+    "id": "CLOUD-RICE-02", "crop": "rice",
+    "title": "Rice brown spot — foliage and grain symptoms",
+    "publisher": "International Rice Research Institute (IRRI)",
+    "url": "https://www.knowledgebank.irri.org/training/fact-sheets/pest-management/diseases/item/brown-spot",
+    "topics": "brown spot; circular lesions; wilting; grain discoloration",
+    "text": "Brown spot can appear as small dark round marks on rice leaves, later with lighter interiors. Severe lesions may contribute to wilted foliage; grain discoloration can also occur. Compare circular lesions with the pointed pattern of blast and request field-stage and soil-fertility information."
+  },
+  {
+    "id": "CLOUD-WHEAT-01", "crop": "wheat",
+    "title": "Wheat stripe rust — yellow-orange stripes",
+    "publisher": "University of California Statewide IPM Program",
+    "url": "https://ipm.ucanr.edu/agriculture/small-grains/stripe-rusts-of-wheat-and-barley/",
+    "topics": "stripe rust; yellow rust; pustules; cool conditions",
+    "text": "Stripe rust in wheat is suggested by narrow lines of yellow-orange spore-bearing bumps following the leaf veins. It develops in relatively cool conditions. Ask for a close-up of the leaf surface and whether the color forms stripes rather than diffuse yellowing."
+  },
+  {
+    "id": "CLOUD-WHEAT-02", "crop": "wheat",
+    "title": "Wheat nitrogen deficiency — old leaf tips",
+    "publisher": "California Department of Food and Agriculture",
+    "url": "https://www.cdfa.ca.gov/is/ffldrs/frep/FertilizationGuidelines/Wheat.html",
+    "topics": "nitrogen deficiency; pale foliage; older leaves; stunting",
+    "text": "Nitrogen limitation in wheat can cause reduced growth and yellow foliage, with discoloration spreading from the tips of older leaves. Verify leaf age, nutrient history and soil conditions; a visual symptom alone does not establish deficiency."
+  },
+  {
+    "id": "CLOUD-MAIZE-01", "crop": "maize",
+    "title": "Maize fall armyworm — whorl feeding",
+    "publisher": "Tamil Nadu Agricultural University (TNAU)",
+    "url": "https://agritech.tnau.ac.in/crop_protection/maize/crop_prot_maize_fall_armyworm.html",
+    "topics": "fall armyworm; scraped leaves; whorl damage; caterpillar",
+    "text": "Young fall armyworm caterpillars abrade maize foliage; larger ones damage the developing leaf whorl and may feed on reproductive parts. Inspect the damaged whorl for larvae. A reversed Y mark on the larval head is one identification clue, not a standalone diagnosis."
+  },
+  {
+    "id": "CLOUD-MAIZE-02", "crop": "maize",
+    "title": "Maize nitrogen deficiency — yellow V pattern",
+    "publisher": "Kerala Agricultural University (KAU)",
+    "url": "https://www.celkau.in/crops/cereals/maize/deficiency.php",
+    "topics": "nitrogen deficiency; V-shaped yellowing; older leaves",
+    "text": "Nitrogen deficiency in maize commonly starts on lower foliage; a V-like yellow area and limited growth can be clues. Identify the affected leaf age and ask for fertilizer and soil test information. Yellowing alone does not distinguish nutrition from other stress."
+  },
+  {
+    "id": "CLOUD-CHICKPEA-01", "crop": "chickpea",
+    "title": "Chickpea Fusarium wilt — patchy collapse",
+    "publisher": "Tamil Nadu Agricultural University (TNAU)",
+    "url": "https://agritech.tnau.ac.in/crop_protection/chickpea_disease/chickpea_6.html",
+    "topics": "Fusarium wilt; drooping; patchy plant death",
+    "text": "Fusarium wilt is one hypothesis for chickpea plants collapsing in groups. Drooping adult leaves and leaf stalks are possible, and darkening inside stem tissue is a further clue. Ask for the plant stage and distribution of affected plants; seek expert verification of stem and root symptoms."
+  },
+  {
+    "id": "CLOUD-CHICKPEA-02", "crop": "chickpea",
+    "title": "Chickpea pod borer — pod holes",
+    "publisher": "Tamil Nadu Agricultural University (TNAU)",
+    "url": "https://www.agritech.tnau.ac.in/crop_protection/bengal_gram/crop_prot_crop_insect_pul_bengal_gram_1.html",
+    "topics": "gram pod borer; chewed pods; holes; caterpillar",
+    "text": "Gram pod borer caterpillars can consume chickpea foliage, blossoms and immature pods. Openings through pod walls and missing grain are relevant clues. Ask for close-up pod photos and the presence of larvae before attributing the injury to this pest."
+  },
+  {
+    "id": "CLOUD-MUSTARD-01", "crop": "rapeseed_mustard",
+    "title": "Rapeseed and mustard white rust — raised patches",
+    "publisher": "Tamil Nadu Agricultural University (TNAU)",
+    "url": "https://agritech.tnau.ac.in/crop_protection/mustard_diseases/mustard_d3.html",
+    "topics": "white rust; cream pustules; yellow spots; flowers",
+    "text": "White rust can produce pale raised growths beneath mustard leaves and yellowish marks on the opposite surface. Flowers may become severely distorted. Request photographs of both leaf surfaces and any abnormal flowers; distinguish raised growths from ordinary discoloration."
+  },
+  {
+    "id": "CLOUD-MUSTARD-02", "crop": "rapeseed_mustard",
+    "title": "Mustard aphid — colonies and curled leaves",
+    "publisher": "Tamil Nadu Agricultural University (TNAU)",
+    "url": "https://www.agritech.tnau.ac.in/crop_protection/mustard/crop_prot_crop_insect_oil_mustard_6.html",
+    "topics": "aphid; curling; stunting; honeydew; sooty mold",
+    "text": "Mustard aphid injury can include curling foliage, reduced growth and dark fungal coating associated with sugary insect secretions. Ask for close-up photographs of affected shoots and any visible insect colonies. These symptoms are clues requiring confirmation."
+  }
+]

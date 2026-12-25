@@ -3,7 +3,7 @@ import sqlite3
 
 from components.navigation import render_sidebar_brand, render_sidebar_navigation
 from components.style import apply_global_styles
-from services.auth import get_current_user, render_auth_gate
+from services.auth import get_current_user, render_auth_gate, is_hosted_demo
 from services.database import Database, DatabaseAccessError
 
 
@@ -32,6 +32,9 @@ except (sqlite3.Error, DatabaseAccessError):
     st.stop()
 st.session_state["farmer_id"] = farmer["id"]
 st.session_state["database"] = database
+
+if is_hosted_demo():
+    st.info("Capstone cloud demo • use non-sensitive sample data only. Case history may be lost on a hosting restart. Agricultural evidence is limited and requires expert review.")
 
 dashboard = st.Page(
     "pages/dashboard.py",

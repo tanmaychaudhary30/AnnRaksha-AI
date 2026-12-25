@@ -4,7 +4,17 @@ from typing import Any
 import streamlit as st
 
 
+def is_hosted_demo() -> bool:
+    return os.getenv("ANNRAKSHA_HOSTED_DEMO", "").strip().lower() in {"1", "true", "yes"}
+
+
+def _allowed_emails() -> set[str]:
+    return {email.strip().lower() for email in os.getenv("ANNRAKSHA_DEMO_ALLOWED_EMAILS", "").split(",") if email.strip()}
+
+
 def is_development_mode() -> bool:
+    if is_hosted_demo():
+        return False
     return os.getenv("ANNRAKSHA_DEV_MODE", "").lower() in {
         "1",
         "true",
@@ -38,6 +48,11 @@ def get_current_user() -> dict[str, Any] | None:
         return None
 
     if getattr(st.user, "is_logged_in", False):
+        if is_hosted_demo():
+            email = str(getattr(st.user, "email", "") or "").strip().lower()
+            verified = getattr(st.user, "email_verified", False)
+            if (verified is not True or email not in _allowed_emails()):
+                return None
         user_id = getattr(st.user, "sub", None) or getattr(
             st.user,
             "email",
@@ -60,10 +75,24 @@ def render_auth_gate() -> dict[str, Any] | None:
         return user
 
     st.title("AnnRaksha AI")
-    st.write(
-        "Sign in to keep your crop investigations private and available "
-        "across sessions."
-    )
+    if is_hosted_demo():
+        st.write("Sign in with an approved Google account to access the capstone demo.")
+        st.caption("Sample data only. Demo records can be reset when the hosting service restarts.")
+        if not _allowed_emails():
+            st.error("The demo access list is not configured.")
+            st.stop()
+            return None
+        if getattr(st.user, "is_logged_in", False):
+            st.warning("This Google account is not approved for the demo.")
+            if st.button("Sign out"):
+                st.logout()
+            st.stop()
+            return None
+    else:
+        st.write(
+            "Sign in to keep your crop investigations private and available "
+            "across sessions."
+        )
 
     if is_development_mode():
         st.warning(

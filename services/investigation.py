@@ -99,8 +99,10 @@ def build_investigation_prompt(
                 f"EVIDENCE {index}\n"
                 f"Source ID: {item.source_id}\n"
                 f"Document: {item.document_name}\n"
-                f"PDF page: {item.page_start}\n"
-                f"Source title: {item.source_title or 'Metadata pending'}\n"
+                + (f"Note section: {item.page_start} (original summary, not a PDF quotation)\n"
+                 if item.source_id.startswith("CLOUD-") else f"PDF page: {item.page_start}\n")
+                + f"Source URL: {item.source_url or 'Metadata pending'}\n"
+                + f"Source title: {item.source_title or 'Metadata pending'}\n"
                 f"Publisher: {item.publisher or 'Metadata pending'}\n"
                 f"Review status: {item.review_status}\n"
                 f"License status: {item.license_status}\n"

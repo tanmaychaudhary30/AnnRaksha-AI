@@ -15,7 +15,11 @@ GLOBAL_CSS = """
   --annraksha-text: #1f2937;
   --annraksha-secondary-text: #374151;
   --annraksha-muted: #4b5563;
-  --annraksha-placeholder: #6b7280;
+  --annraksha-placeholder: #4b5563;
+  --annraksha-surface: #ffffff;
+  --annraksha-surface-soft: #edf3ee;
+  --annraksha-focus: #26734d;
+  color-scheme: light;
   --annraksha-danger: #9d3f35;
   --annraksha-warning: #8a6727;
   --annraksha-radius: 18px;
@@ -108,9 +112,15 @@ p, label, [data-testid="stMarkdownContainer"] {
   color: #1f2937;
 }
 
+/* Streamlit captions can apply a second, translucent color to child text. */
 [data-testid="stCaption"],
-[data-testid="stCaptionContainer"] {
-  color: #4b5563 !important;
+[data-testid="stCaptionContainer"],
+[data-testid="stCaptionContainer"] p,
+[data-testid="stCaptionContainer"] span,
+[data-testid="stCaption"] p,
+[data-testid="stCaption"] span {
+  color: var(--annraksha-muted) !important;
+  opacity: 1 !important;
 }
 
 .annraksha-brand {
@@ -386,23 +396,64 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
   line-height: 1.5;
 }
 
-div[data-testid="stButton"] > button,
-div[data-testid="stFormSubmitButton"] > button {
+/* Explicit button surfaces and nested Markdown labels. */
+[data-testid="stButton"] > button,
+[data-testid="stFormSubmitButton"] > button {
+  --button-bg: var(--annraksha-surface);
+  --button-fg: var(--annraksha-green-dark);
+  --button-border: var(--annraksha-green);
   min-height: 46px;
   border-radius: 12px;
-  border-color: var(--annraksha-green);
-  color: var(--annraksha-green-dark);
+  background: var(--button-bg) !important;
+  color: var(--button-fg) !important;
+  border-color: var(--button-border) !important;
   font-weight: 650;
 }
 
-div[data-testid="stFormSubmitButton"] > button {
-  background: var(--annraksha-green);
-  color: white;
+:is([data-testid="stButton"], [data-testid="stFormSubmitButton"]) > button
+:is(p, span, svg, [data-testid="stMarkdownContainer"]) {
+  color: var(--button-fg) !important;
 }
 
-div[data-testid="stFormSubmitButton"] > button:hover {
-  background: var(--annraksha-green-dark);
-  color: white;
+:is([data-testid="stButton"], [data-testid="stFormSubmitButton"]) > button
+  :is(p, span) {
+  opacity: 1;
+}
+
+:is([data-testid="stButton"], [data-testid="stFormSubmitButton"]) > button:is(
+  [kind="primary"], [kind="primaryFormSubmit"],
+  [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"]
+) {
+  --button-bg: var(--annraksha-green);
+  --button-fg: #ffffff;
+}
+
+:is([data-testid="stButton"], [data-testid="stFormSubmitButton"]) > button:not(:disabled):hover {
+  --button-bg: var(--annraksha-green-soft);
+  --button-border: var(--annraksha-green-dark);
+}
+
+:is([data-testid="stButton"], [data-testid="stFormSubmitButton"]) > button:is(
+  [kind="primary"], [kind="primaryFormSubmit"],
+  [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"]
+):not(:disabled):hover {
+  --button-bg: var(--annraksha-green-dark);
+  --button-fg: #ffffff;
+}
+
+:is([data-testid="stButton"], [data-testid="stFormSubmitButton"]) > button:disabled {
+  --button-bg: #e5e7eb;
+  --button-fg: #4b5563;
+  --button-border: #9ca3af;
+  opacity: 1;
+}
+
+:is([data-testid="stButton"], [data-testid="stFormSubmitButton"]) > button:focus-visible,
+[data-testid="stExpander"] summary:focus-visible,
+[data-testid="stTabs"] [role="tab"]:focus-visible,
+[data-baseweb="popover"] [role="option"]:focus-visible {
+  outline: 2px solid var(--annraksha-focus) !important;
+  outline-offset: 3px;
 }
 
 [data-testid="stDataFrame"] {
@@ -447,7 +498,7 @@ div[data-testid="stMultiSelect"] > div > div {
 
 div[data-testid="stTextArea"] textarea::placeholder,
 div[data-testid="stTextInput"] input::placeholder {
-  color: #6b7280 !important;
+  color: var(--annraksha-placeholder) !important;
   opacity: 1;
 }
 
@@ -512,45 +563,161 @@ div[data-testid="stRadio"] input {
   accent-color: #26734d;
 }
 
-[data-baseweb="popover"] [role="option"],
-[data-baseweb="menu"] [role="option"],
-[data-baseweb="popover"] [role="listbox"],
-[data-baseweb="menu"] [role="listbox"] {
-  color: #1f2937;
-  background: #ffffff;
+/* Dropdown values, placeholders, option menus and selected tags. */
+:is([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) [data-baseweb="select"] {
+  color: var(--annraksha-text) !important;
 }
 
-[data-baseweb="popover"] [role="option"][aria-selected="true"],
-[data-baseweb="menu"] [role="option"][aria-selected="true"] {
-  color: #173d2b;
-  background: #e7f0ea;
+:is([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) [data-baseweb="select"] > div {
+  background: var(--annraksha-surface) !important;
+  color: var(--annraksha-text) !important;
 }
 
-div[data-testid="stButton"] > button,
-div[data-testid="stFormSubmitButton"] > button,
-div[data-testid="stFileUploader"] button {
-  color: #374151;
-}
-
-div[data-testid="stButton"] > button:disabled,
-div[data-testid="stFormSubmitButton"] > button:disabled,
-div[data-testid="stFileUploader"] button:disabled {
-  background: #e5e7eb;
-  color: #6b7280;
-  border-color: #d1d5db;
+:is([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) [data-baseweb="select"]
+:is([role="combobox"], input, span, svg) {
+  color: var(--annraksha-text) !important;
   opacity: 1;
 }
 
-div[data-testid="stFormSubmitButton"] > button:not(:disabled) {
-  background: #26734d;
-  color: #ffffff;
-  border-color: #26734d;
+:is([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) input::placeholder {
+  color: var(--annraksha-placeholder) !important;
+  opacity: 1 !important;
 }
 
-div[data-testid="stFormSubmitButton"] > button:not(:disabled):hover {
-  background: #173d2b;
-  color: #ffffff;
-  border-color: #173d2b;
+[data-baseweb="popover"] [role="listbox"],
+[data-baseweb="menu"] [role="listbox"],
+[data-baseweb="popover"] [role="option"],
+[data-baseweb="menu"] [role="option"] {
+  background: var(--annraksha-surface) !important;
+  color: var(--annraksha-text) !important;
+}
+
+:is([data-baseweb="popover"], [data-baseweb="menu"]) [role="option"] :is(div, span, p, svg) {
+  color: inherit !important;
+}
+
+:is([data-baseweb="popover"], [data-baseweb="menu"]) [role="option"]:hover,
+:is([data-baseweb="popover"], [data-baseweb="menu"]) [role="option"][aria-selected="true"] {
+  background: var(--annraksha-green-soft) !important;
+  color: var(--annraksha-green-dark) !important;
+}
+
+[data-testid="stMultiSelect"] [data-baseweb="tag"] {
+  background: var(--annraksha-green-soft) !important;
+  color: var(--annraksha-green-dark) !important;
+  border: 1px solid var(--annraksha-border);
+}
+
+[data-testid="stMultiSelect"] [data-baseweb="tag"] :is(span, svg) {
+  color: var(--annraksha-green-dark) !important;
+}
+
+/* Report accordion headers were inheriting a dark native theme background. */
+[data-testid="stExpander"] details {
+  background: var(--annraksha-surface) !important;
+  color: var(--annraksha-text) !important;
+  border: 1px solid var(--annraksha-border) !important;
+  border-radius: 12px;
+}
+
+[data-testid="stExpander"] details > summary {
+  background: var(--annraksha-surface-soft) !important;
+  color: var(--annraksha-green-dark) !important;
+  border-radius: 11px;
+  min-height: 44px;
+}
+
+[data-testid="stExpander"] details[open] > summary {
+  background: var(--annraksha-green-soft) !important;
+  border-bottom: 1px solid var(--annraksha-border);
+  border-radius: 11px 11px 0 0;
+}
+
+[data-testid="stExpander"] details > summary:hover {
+  background: #dce8df !important;
+}
+
+[data-testid="stExpander"] details > summary :is(p, span, svg, [data-testid="stMarkdownContainer"]) {
+  color: var(--annraksha-green-dark) !important;
+  opacity: 1;
+}
+
+/* Light status panels retain visible text and differentiated status tones. */
+[data-testid="stAlert"] {
+  --alert-bg: #edf3ee;
+  --alert-fg: #173d2b;
+  --alert-border: #b8cfc0;
+}
+[data-testid="stAlert"]:has([data-testid="stAlertContentInfo"]) {
+  --alert-bg: #eaf1fb;
+  --alert-fg: #1e3a5f;
+  --alert-border: #b7cbe4;
+}
+[data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) {
+  --alert-bg: #e7f0ea;
+  --alert-fg: #173d2b;
+  --alert-border: #b8cfc0;
+}
+[data-testid="stAlert"]:has([data-testid="stAlertContentWarning"]) {
+  --alert-bg: #fff5d9;
+  --alert-fg: #66470f;
+  --alert-border: #dfc983;
+}
+[data-testid="stAlert"]:has([data-testid="stAlertContentError"]) {
+  --alert-bg: #fff0ee;
+  --alert-fg: #842b25;
+  --alert-border: #e4b1aa;
+}
+
+[data-testid="stAlert"] [data-baseweb="notification"],
+[data-testid="stAlert"] [data-testid="stAlertContainer"],
+[data-testid="stAlert"] > div {
+  background: var(--alert-bg) !important;
+  color: var(--alert-fg) !important;
+  border-color: var(--alert-border) !important;
+  border-radius: 10px;
+}
+
+[data-testid="stAlert"] :is(p, li, span, svg, a, strong, [data-testid="stMarkdownContainer"]) {
+  color: var(--alert-fg) !important;
+  opacity: 1;
+}
+
+[data-testid="stAlert"] [data-baseweb="notification"] {
+  border: 1px solid var(--alert-border) !important;
+}
+
+/* Keep report tab labels and navigation buttons readable. */
+[data-testid="stTabs"] [role="tab"] {
+  color: var(--annraksha-secondary-text) !important;
+}
+[data-testid="stTabs"] [role="tab"] :is(p, span, svg) {
+  color: inherit !important;
+  opacity: 1;
+}
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] {
+  color: var(--annraksha-green-dark) !important;
+  font-weight: 700;
+}
+[data-testid="stTabs"] [data-baseweb="tab-highlight"] {
+  background: var(--annraksha-green) !important;
+}
+
+[data-testid="stPageLink-NavLink"] :is(p, span, svg) {
+  color: var(--annraksha-green-dark) !important;
+  opacity: 1;
+}
+[data-testid="stFileUploader"] :is(small, [data-testid="stFileUploaderDropzoneInstructions"]) {
+  color: var(--annraksha-muted) !important;
+  opacity: 1;
+}
+[data-testid="stFileUploader"] button :is(p, span, svg) {
+  color: var(--annraksha-secondary-text) !important;
+}
+[data-testid="stFileUploader"] button:disabled {
+  background: #e5e7eb;
+  color: #4b5563;
+  opacity: 1;
 }
 
 [data-testid="stDataFrame"] {

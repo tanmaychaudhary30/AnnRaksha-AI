@@ -192,9 +192,9 @@ def _render_follow_up(
             key=f"{form_key}_answer",
         )
         unknown = st.checkbox("I don't know", key=f"{form_key}_unknown")
-        submitted = st.form_submit_button("Continue", width="stretch")
+        submitted = st.form_submit_button("Continue", type="primary", width="stretch")
         finalize = st.form_submit_button(
-            "Finalize investigation", width="stretch"
+            "Finalize investigation", type="secondary", width="stretch"
         )
         st.caption("Finalize saves the latest validated report without submitting "
                    "an answer typed for this question.")
@@ -347,6 +347,7 @@ def render() -> None:
             consent = st.checkbox("I agree to send this sample case to the hosted AI service.")
         submitted = st.form_submit_button(
             "Submit investigation",
+            type="primary",
             width="stretch",
         )
 

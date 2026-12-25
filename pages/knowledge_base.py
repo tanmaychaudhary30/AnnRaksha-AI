@@ -5,6 +5,7 @@ from services.crop_catalog import CROP_LABELS
 from services.knowledge_base import (
     load_crop_coverage,
     load_source_registry,
+    rag_profile,
 )
 
 
@@ -34,6 +35,7 @@ def _display_registry() -> None:
             "Review status": row.get("review_status") or "Metadata pending",
             "License status": row.get("license_status") or "Metadata pending",
             "Local file": row.get("local_file", ""),
+            "Source URL": row.get("source_url", ""),
         })
 
     for row in display_rows:
@@ -50,6 +52,8 @@ def _display_registry() -> None:
             st.write(f"**Publisher:** {row['Publisher']}")
             st.write(f"**License:** {row['License status']}")
             st.caption(f"Local file: {row['Local file']}")
+            if rag_profile() == "cloud_demo":
+                st.link_button("Read original source", row["Source URL"])
 
     st.caption(
         "Incomplete metadata remains marked as pending. "
@@ -123,7 +127,10 @@ def render() -> None:
     )
     _display_registry()
 
-    _display_coverage()
+    if rag_profile() == "cloud_demo":
+        st.info("Cloud demo: a small set of original, source-linked diagnostic notes covers six crops. This is not the complete local corpus; expert review and wider coverage are pending.")
+    else:
+        _display_coverage()
 
 
 render()
