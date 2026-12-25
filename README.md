@@ -42,6 +42,23 @@ ollama list
 If Ollama or Gemma is unavailable, the investigation page displays an explicit
 error and keeps the farmer's input on screen.
 
+For local demonstrations the model client defaults to a 300-second HTTP timeout
+and requests a 10-minute model keep-alive. This is timeout tolerance, not faster
+generation or a guarantee of completion. Keeping the model loaded can consume
+memory between requests. Set the following in PowerShell before starting Streamlit
+to override the defaults (the application reads process environment variables,
+not the .env.example file):
+
+```powershell
+$env:ANNRAKSHA_MODEL_TIMEOUT_SECONDS = "300"
+$env:ANNRAKSHA_MODEL_KEEP_ALIVE = "10m"
+```
+
+Read timeouts are distinguished from connection failures. Model response timings
+and token counts, when available, are logged in the Streamlit terminal; prompts,
+photos and farmer data are not logged by this instrumentation. No automatic
+retry is performed.
+
 ## Tests
 
 ```powershell

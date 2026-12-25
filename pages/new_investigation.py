@@ -1,5 +1,8 @@
 import streamlit as st
 import sqlite3
+import logging
+from dataclasses import replace
+from uuid import uuid4
 
 from components.layout import render_page_header, render_status_chip
 from services.crop_catalog import CROP_LABELS
@@ -16,8 +19,21 @@ from tools.model_client import (
     GemmaClient,
     MalformedModelOutputError,
     ModelConnectionError,
+    ModelTimeoutError,
+    ModelConfigurationError,
     ModelInferenceError,
 )
+
+# Attach one console handler across Streamlit reruns, without logging farmer data.
+model_logger = logging.getLogger("tools.model_client")
+if not model_logger.handlers:
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
+    model_logger.addHandler(handler)
+model_logger.setLevel(logging.INFO)
+model_logger.propagate = False
+
+MAX_FOLLOW_UP_ROUNDS = 3
 
 
 def _render_image_previews(uploaded_images: list) -> None:
@@ -87,6 +103,57 @@ def _save_investigation(
     )
 
 
+def _should_continue(pending: dict) -> bool:
+    report = pending["report"]
+    return (
+        not pending.get("finalize_requested", False)
+        and pending["rounds"] < MAX_FOLLOW_UP_ROUNDS
+        and bool(report.missing_information)
+        and bool(report.follow_up_questions)
+    )
+
+
+def _finish_pending(*, database: Database, farmer_id: str, pending: dict) -> None:
+    # Keep the validated report and its matching inputs together until saved.
+    # A database failure must not require another Gemma request.
+    retrying = pending.get("finalize_requested", False)
+    pending["finalize_requested"] = True
+    report = pending["report"]
+    if report.missing_information or report.follow_up_questions:
+        report = report.model_copy(update={"expert_review_required": True})
+    try:
+        saved = _save_investigation(
+            database=database,
+            farmer_id=farmer_id,
+            field_id=pending["field_id"],
+            investigation=pending["investigation"],
+            report=report,
+            image_records=pending["image_records"],
+        )
+    except (sqlite3.Error, DatabaseAccessError):
+        st.error("The report could not be saved. Use Retry save to try again.")
+        st.session_state["pending_follow_up"] = pending
+        if not retrying:
+            st.rerun()
+        return
+
+    st.session_state.pop("pending_follow_up", None)
+    st.session_state["selected_investigation_id"] = saved["id"]
+    st.success(f"Investigation {saved['id']} completed and saved.")
+    st.info("This report is unconfirmed. Missing information and expert review "
+            "requirements are preserved.")
+    st.page_link(
+        "pages/investigation_results.py",
+        label="View investigation report",
+        icon=":material/analytics:",
+    )
+    st.page_link(
+        "pages/case_history.py",
+        label="View case history",
+        icon=":material/history:",
+    )
+
+
 def _render_follow_up(
     *,
     database: Database,
@@ -96,21 +163,43 @@ def _render_follow_up(
     if not pending:
         return
 
-    questions = pending["questions"]
-    index = pending["question_index"]
-    if index >= len(questions):
+    # Older in-flight sessions do not contain a report that can safely be saved.
+    if "report" not in pending or pending.get("farmer_id") != farmer_id:
+        st.warning("This investigation cannot be resumed safely. Restart it.")
+        if st.button("Restart investigation"):
+            st.session_state.pop("pending_follow_up", None)
+            st.rerun()
         return
 
+    if not _should_continue(pending):
+        st.warning("The validated report is ready to save. No additional model call is needed.")
+        if st.button("Retry save", width="stretch"):
+            _finish_pending(database=database, farmer_id=farmer_id, pending=pending)
+        return
+
+    question = pending["report"].follow_up_questions[0]
+    round_number = pending["rounds"] + 1
+    form_key = f"investigation_follow_up_{pending['id']}_{round_number}"
     st.subheader("A quick follow-up")
-    st.write(questions[index])
-    with st.form("investigation_follow_up"):
+    st.caption(f"Question {round_number} of up to {MAX_FOLLOW_UP_ROUNDS}")
+    st.write(question)
+    with st.form(form_key):
         answer = st.text_area(
             "Your answer",
             placeholder="Type your answer, or choose I don't know.",
+            key=f"{form_key}_answer",
         )
-        unknown = st.checkbox("I don't know")
+        unknown = st.checkbox("I don't know", key=f"{form_key}_unknown")
         submitted = st.form_submit_button("Continue", width="stretch")
+        finalize = st.form_submit_button(
+            "Finalize investigation", width="stretch"
+        )
+        st.caption("Finalize saves the latest validated report without submitting "
+                   "an answer typed for this question.")
 
+    if finalize:
+        _finish_pending(database=database, farmer_id=farmer_id, pending=pending)
+        return
     if not submitted:
         return
 
@@ -122,55 +211,37 @@ def _render_follow_up(
     prior = pending["investigation"]
     next_context = (
         f"{prior.additional_context}\n"
+        f"Follow-up question: {question}\n"
         f"Follow-up answer: {answer_text}"
     ).strip()
-    investigation = _input_from_state(
-        crop=prior.crop,
-        problem_description=prior.problem_description,
-        symptom_progression=prior.symptom_progression,
-        affected_parts=prior.affected_parts,
-        fertilizer_history=prior.fertilizer_history,
-        irrigation_information=prior.irrigation_information,
-        additional_context=next_context,
-        language=prior.language,
-        image_bytes=prior.image_bytes,
-        image_names=prior.image_names,
-    )
+    investigation = replace(prior, additional_context=next_context)
 
     try:
         with st.spinner("Updating the investigation..."):
             report = run_investigation(
                 investigation,
-                client=GemmaClient(timeout_seconds=120),
+                client=GemmaClient(),
             )
-        if report.follow_up_questions and report.missing_information:
-            pending["investigation"] = investigation
-            pending["questions"] = report.follow_up_questions
-            pending["question_index"] = 0
-            st.session_state["pending_follow_up"] = pending
-            st.rerun()
-
-        saved = _save_investigation(
-            database=database,
-            farmer_id=farmer_id,
-            field_id=pending["field_id"],
-            investigation=investigation,
-            report=report,
-            image_records=pending["image_records"],
-        )
-        st.session_state.pop("pending_follow_up", None)
-        st.success(
-            f"Investigation {saved['id']} completed and saved."
-        )
-        st.page_link(
-            "pages/investigation_results.py",
-            label="View investigation report",
-            icon=":material/analytics:",
-        )
     except (InvestigationInputError, InvestigationValidationError,
-            ModelConnectionError, ModelInferenceError,
-            MalformedModelOutputError, RetrievalError) as error:
+            ModelConnectionError, ModelInferenceError, ModelTimeoutError,
+            ModelConfigurationError, MalformedModelOutputError,
+            RetrievalError) as error:
         st.error(str(error))
+        return
+
+    # A failed model response never overwrites the last validated report or
+    # consumes a follow-up round.
+    pending.update(
+        investigation=investigation,
+        report=report,
+        rounds=round_number,
+    )
+    st.session_state["pending_follow_up"] = pending
+    if _should_continue(pending):
+        st.rerun()
+        return
+
+    _finish_pending(database=database, farmer_id=farmer_id, pending=pending)
 
 
 def render() -> None:
@@ -193,8 +264,8 @@ def render() -> None:
         )
         return
 
-    _render_follow_up(database=database, farmer_id=farmer_id)
     if st.session_state.get("pending_follow_up"):
+        _render_follow_up(database=database, farmer_id=farmer_id)
         return
 
     with st.form("new_investigation_form", clear_on_submit=False):
@@ -311,7 +382,7 @@ def render() -> None:
             with st.spinner("Running Gemma 4 12B investigation..."):
                 report = run_investigation(
                     investigation,
-                    client=GemmaClient(timeout_seconds=120),
+                    client=GemmaClient(),
                 )
 
             image_records = [
@@ -322,41 +393,25 @@ def render() -> None:
                 )
                 for item in selected_uploads
             ]
-            if report.follow_up_questions and report.missing_information:
-                st.session_state["pending_follow_up"] = {
-                    "investigation": investigation,
-                    "questions": report.follow_up_questions,
-                    "question_index": 0,
-                    "field_id": field["id"],
-                    "image_records": image_records,
-                }
+            pending = {
+                "id": uuid4().hex,
+                "farmer_id": farmer_id,
+                "investigation": investigation,
+                "report": report,
+                "rounds": 0,
+                "field_id": field["id"],
+                "image_records": image_records,
+            }
+            st.session_state["pending_follow_up"] = pending
+            if _should_continue(pending):
                 st.rerun()
+                return
 
-            saved = _save_investigation(
-                database=database,
-                farmer_id=farmer_id,
-                field_id=field["id"],
-                investigation=investigation,
-                report=report,
-                image_records=image_records,
-            )
-
-            st.success(
-                f"Investigation {saved['id']} completed and validated."
-            )
-            st.info("This report is an unconfirmed investigation.")
-            st.page_link(
-                "pages/investigation_results.py",
-                label="View investigation report",
-                icon=":material/analytics:",
-            )
-            st.page_link(
-                "pages/case_history.py",
-                label="View case history",
-                icon=":material/history:",
-            )
+            _finish_pending(database=database, farmer_id=farmer_id, pending=pending)
 
         except InvestigationInputError as error:
+            st.error(str(error))
+        except (ModelTimeoutError, ModelConfigurationError) as error:
             st.error(str(error))
         except ModelConnectionError:
             st.error(
