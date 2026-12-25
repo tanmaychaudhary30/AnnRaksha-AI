@@ -1,10 +1,10 @@
-"""Specialized crop investigation roles; one shared local model, no new dependencies."""
+"""Specialized crop investigation roles; one shared configured model, no new dependencies."""
 
 import re
 from typing import TYPE_CHECKING
 
 from tools.category_rules import check_category
-from tools.model_client import GemmaClient
+from tools.model_client import GemmaClient, GeminiClient
 from tools.schemas import (
     InvestigationDraft,
     InvestigationReport,
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 class ObservationAgent:
     """Use the vision tool only for visible observations, not diagnosis."""
-    def __init__(self, client: GemmaClient) -> None:
+    def __init__(self, client: GemmaClient | GeminiClient) -> None:
         self.client = client
 
     def observe(self, investigation: "InvestigationInput") -> VisualObservationResult:
@@ -56,7 +56,7 @@ class ObservationAgent:
 
 class InvestigationAgent:
     """Compare competing hypotheses using observed symptoms and retrieved context."""
-    def __init__(self, client: GemmaClient) -> None:
+    def __init__(self, client: GemmaClient | GeminiClient) -> None:
         self.client = client
 
     def analyze(self, prompt: str) -> InvestigationDraft:

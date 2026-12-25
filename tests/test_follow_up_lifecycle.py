@@ -1,4 +1,5 @@
 """Exercise the page's lifecycle with a simulated UI/model and real SQLite."""
+import os
 import runpy
 import sqlite3
 import sys
@@ -93,6 +94,18 @@ class FollowUpLifecycleTests(unittest.TestCase):
         self.ui.camera_input.return_value = None
         self.ui.multiselect.return_value = ["Leaves"]
         self.render(action="Submit investigation", answer="Yellow leaves", rerun=rerun)
+
+    def test_cloud_submission_without_consent_never_calls_model(self):
+        with patch.dict(os.environ, {"ANNRAKSHA_MODEL_BACKEND": "gemini"}):
+            self.submit_initial(rerun=False)
+        self.model.assert_not_called()
+        self.assertEqual(self.saved_cases(), [])
+
+    def test_switching_pending_local_case_to_cloud_does_not_send_data(self):
+        with patch.dict(os.environ, {"ANNRAKSHA_MODEL_BACKEND": "gemini"}):
+            self.render(action="Continue", answer="Every two days")
+        self.model.assert_not_called()
+        self.assertEqual(self.pending["rounds"], 0)
 
     def test_initial_report_with_questions_enters_pending_state(self):
         self.submit_initial(rerun=True)

@@ -160,3 +160,140 @@ class GemmaClient:
             raise MalformedModelOutputError(
                 "Ollama returned malformed or schema-invalid JSON."
             ) from error
+
+
+# The local client remains the default. Hosted inference is explicit and is never
+# selected automatically after a local failure.
+BACKEND_ENV = "ANNRAKSHA_MODEL_BACKEND"
+CLOUD_MODEL_ENV = "ANNRAKSHA_GEMINI_MODEL"
+CLOUD_KEY_ENV = "GEMINI_API_KEY"
+DEFAULT_CLOUD_MODEL = "gemini-3.1-flash-lite"
+
+
+def model_backend() -> str:
+    return os.getenv(BACKEND_ENV, "ollama").strip().lower()
+
+
+def model_label() -> str:
+    return {
+        "ollama": "Gemma 4 12B (local Ollama)",
+        "gemini": os.getenv(CLOUD_MODEL_ENV, DEFAULT_CLOUD_MODEL) + " (Google-hosted)",
+    }.get(model_backend(), "unconfigured model")
+
+
+def _inline_image(image: bytes | str) -> dict[str, Any]:
+    import base64
+
+    if not isinstance(image, bytes):
+        raise ModelConfigurationError("Hosted inference requires uploaded image bytes.")
+    if image.startswith(b"\xff\xd8\xff"):
+        mime = "image/jpeg"
+    elif image.startswith(b"\x89PNG\r\n\x1a\n"):
+        mime = "image/png"
+    else:
+        raise ModelConfigurationError("Hosted inference accepts JPEG or PNG images.")
+    return {"inlineData": {"mimeType": mime, "data": base64.b64encode(image).decode("ascii")}}
+
+
+class GeminiClient:
+    """Explicit Google-hosted structured inference; no retries or fallback."""
+
+    def __init__(
+        self,
+        *,
+        api_key: str | None = None,
+        model: str | None = None,
+        timeout_seconds: float | None = None,
+        post_fn: Callable[..., Any] | None = None,
+    ) -> None:
+        import re
+
+        self.model = model or os.getenv(CLOUD_MODEL_ENV, DEFAULT_CLOUD_MODEL)
+        if not re.fullmatch(r"gemini-[a-zA-Z0-9.-]+", self.model):
+            raise ModelConfigurationError("Configure a valid Gemini model identifier.")
+        self._api_key = (api_key if api_key is not None else os.getenv(CLOUD_KEY_ENV, "")).strip()
+        if not self._api_key:
+            raise ModelConfigurationError("Hosted inference requires a server-side GEMINI_API_KEY.")
+        self.timeout_seconds = _resolve_timeout(timeout_seconds)
+        self._post_fn = post_fn or httpx.post
+        self.last_metrics: dict[str, Any] | None = None
+
+    def generate_structured(
+        self,
+        prompt: str,
+        response_model: type[ResponseModel],
+        *,
+        options: Mapping[str, Any] | None = None,
+        images: Sequence[bytes | str] | None = None,
+    ) -> ResponseModel:
+        self.last_metrics = None
+        if options:
+            raise ModelConfigurationError("Local Ollama options are not supported by the hosted client.")
+        parts: list[dict[str, Any]] = [{"text": prompt}]
+        # Keep inline request size below the provider's request limit, accounting
+        # for base64 expansion. Reject rather than silently dropping images.
+        if sum(len(image) for image in images or ()) > 12 * 1024 * 1024:
+            raise ModelConfigurationError("Hosted image uploads must total at most 12 MiB.")
+        parts.extend(_inline_image(image) for image in images or ())
+        request = {
+            "contents": [{"role": "user", "parts": parts}],
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "responseJsonSchema": response_model.model_json_schema(),
+                "maxOutputTokens": 4096,
+            },
+        }
+        started = time.perf_counter()
+        try:
+            response = self._post_fn(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent",
+                headers={"x-goog-api-key": self._api_key},
+                json=request,
+                timeout=self.timeout_seconds,
+            )
+        except httpx.ConnectTimeout:
+            raise ModelConnectionError("Could not connect to Google-hosted inference.") from None
+        except (httpx.TimeoutException, TimeoutError):
+            raise ModelTimeoutError("Hosted inference timed out. No successful report was created.") from None
+        except (httpx.RequestError, ConnectionError):
+            raise ModelConnectionError("Could not connect to Google-hosted inference.") from None
+
+        if response.status_code in (401, 403):
+            raise ModelConfigurationError("Hosted inference access denied. Check model availability and account configuration.")
+        if response.status_code == 429:
+            raise ModelInferenceError("Hosted inference quota exhausted or rate limited. Try later.")
+        if response.status_code != 200:
+            # Do not display response bodies, headers, prompts or keys.
+            raise ModelInferenceError(f"Hosted inference failed (HTTP {response.status_code}).")
+        try:
+            payload = response.json()
+            candidate = payload["candidates"][0]
+            finish_reason = candidate.get("finishReason")
+            if finish_reason != "STOP":
+                raise ModelInferenceError("Hosted inference did not finish normally. No successful report was created.")
+            raw = "".join(
+                part["text"] for part in candidate["content"]["parts"]
+                if isinstance(part.get("text"), str) and not part.get("thought", False)
+            )
+            result = response_model.model_validate_json(raw)
+        except (KeyError, IndexError, TypeError, ValueError, ValidationError, AttributeError):
+            raise MalformedModelOutputError("Hosted inference returned no valid schema-compatible report.") from None
+        usage = payload.get("usageMetadata") or {}
+        self.last_metrics = {
+            "elapsed_seconds": round(time.perf_counter() - started, 3),
+            "done_reason": finish_reason,
+        }
+        for source, dest in (("promptTokenCount", "prompt_eval_count"), ("candidatesTokenCount", "eval_count")):
+            if isinstance(usage.get(source), int):
+                self.last_metrics[dest] = usage[source]
+        logger.info("Hosted response metrics: model=%s %s", self.model, self.last_metrics)
+        return result
+
+
+def create_model_client() -> GemmaClient | GeminiClient:
+    backend = model_backend()
+    if backend == "ollama":
+        return GemmaClient()
+    if backend == "gemini":
+        return GeminiClient()
+    raise ModelConfigurationError(f"Set {BACKEND_ENV} to ollama or gemini.")

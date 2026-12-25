@@ -10,7 +10,7 @@ from services.agents import ObservationAgent, InvestigationAgent, ValidationAgen
 from services.crop_catalog import CROP_LABELS
 from services.rag import RAGIndex
 from tools.category_rules import check_category
-from tools.model_client import GemmaClient
+from tools.model_client import GemmaClient, GeminiClient
 from tools.schemas import (
     AgentStep, EvidenceChunk, InvestigationReport, Observation, SupportedCrop,
     VisualObservationResult,
@@ -238,7 +238,7 @@ class InvestigationService:
         self,
         *,
         rag_index: RAGIndex,
-        model_client: GemmaClient,
+        model_client: GemmaClient | GeminiClient,
         retrieval_limit: int = 3,
     ) -> None:
         self.rag_index = rag_index
@@ -339,7 +339,9 @@ class InvestigationService:
         trace.append(AgentStep(
             role="Investigation Agent",
             action="Compare plausible causes with supplied observations and context",
-            outcome=f"{len(draft.possible_causes)} candidate hypotheses generated.",
+            outcome=f"{len(draft.possible_causes)} candidate hypotheses generated."
+                    + (f" Model: {self.model_client.model}."
+                       if isinstance(getattr(self.model_client, "model", None), str) else ""),
         ))
         report = InvestigationReport(
             crop=draft.crop,
@@ -378,7 +380,7 @@ class InvestigationService:
 def run_investigation(
     investigation: InvestigationInput,
     *,
-    client: GemmaClient,
+    client: GemmaClient | GeminiClient,
     rag_index: RAGIndex | None = None,
     prior_report: InvestigationReport | None = None,
 ) -> InvestigationReport:

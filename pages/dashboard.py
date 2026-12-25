@@ -1,3 +1,4 @@
+from tools.model_client import model_label
 from datetime import datetime
 
 import streamlit as st
@@ -110,7 +111,7 @@ def render() -> None:
                 "Upload crop images and record the farmer's problem, fertilizer "
                 "history, irrigation details and symptom progression."
             )
-            render_status_chip("Gemma 4 12B via Ollama", tone="success")
+            render_status_chip(model_label(), tone="success")
             st.page_link(
                 "pages/new_investigation.py",
                 label="Start new investigation",

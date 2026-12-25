@@ -16,7 +16,9 @@ from services.investigation import (
     run_investigation,
 )
 from tools.model_client import (
-    GemmaClient,
+    create_model_client,
+    model_backend,
+    model_label,
     MalformedModelOutputError,
     ModelConnectionError,
     ModelTimeoutError,
@@ -208,6 +210,9 @@ def _render_follow_up(
         st.error("Enter an answer or choose I don't know.")
         return
 
+    if pending.get("model_backend", "ollama") != model_backend():
+        st.error("The AI backend changed during this case. Finalize the existing report instead.")
+        return
     prior = pending["investigation"]
     next_context = (
         f"{prior.additional_context}\n"
@@ -220,7 +225,7 @@ def _render_follow_up(
         with st.spinner("Updating the investigation..."):
             report = run_investigation(
                 investigation,
-                client=GemmaClient(),
+                client=create_model_client(),
                 prior_report=pending["report"],
             )
     except (InvestigationInputError, InvestigationValidationError,
@@ -248,7 +253,7 @@ def _render_follow_up(
 def render() -> None:
     render_page_header(
         "New Investigation",
-        "Submit crop images and farmer context for a Gemma 4 12B "
+        f"Submit crop images and farmer context for {model_label()}: "
         "investigation. Results remain unconfirmed and require expert review.",
         eyebrow="Farmer case intake",
     )
@@ -269,6 +274,7 @@ def render() -> None:
         _render_follow_up(database=database, farmer_id=farmer_id)
         return
 
+    hosted = model_backend() == "gemini"
     with st.form("new_investigation_form", clear_on_submit=False):
         with st.container(border=True):
             st.subheader("1. Crop & Images")
@@ -335,6 +341,10 @@ def render() -> None:
                 height=90,
             )
 
+        consent = True
+        if hosted:
+            st.warning("Cloud demo: use non-sensitive sample photos and descriptions only. Google receives the supplied images, crop context and retrieved passages; free-tier inputs may be used to improve its services.")
+            consent = st.checkbox("I agree to send this sample case to the hosted AI service.")
         submitted = st.form_submit_button(
             "Submit investigation",
             width="stretch",
@@ -353,6 +363,9 @@ def render() -> None:
         )
 
     if submitted:
+        if not consent:
+            st.error("Consent is required before sending a sample case to hosted inference.")
+            return
         errors = []
         if not problem_description.strip():
             errors.append("Enter a farmer problem description.")
@@ -383,7 +396,7 @@ def render() -> None:
             with st.spinner("Running crop observation and investigation agents..."):
                 report = run_investigation(
                     investigation,
-                    client=GemmaClient(),
+                    client=create_model_client(),
                 )
 
             image_records = [
@@ -400,6 +413,7 @@ def render() -> None:
                 "investigation": investigation,
                 "report": report,
                 "rounds": 0,
+                "model_backend": model_backend(),
                 "field_id": field["id"],
                 "image_records": image_records,
             }
@@ -416,17 +430,14 @@ def render() -> None:
             st.error(str(error))
         except ModelConnectionError:
             st.error(
-                "Could not connect to the local Ollama server. "
-                "Start Ollama and confirm gemma4:12b is available."
+                "Could not connect to the configured AI model. "
+                "Check the inference service and configuration."
             )
-        except ModelInferenceError:
-            st.error(
-                "Gemma 4 12B could not complete the investigation. "
-                "Please try again."
-            )
+        except ModelInferenceError as error:
+            st.error(str(error))
         except MalformedModelOutputError:
             st.error(
-                "Gemma returned invalid or schema-incompatible JSON. "
+                "The AI model returned invalid or schema-incompatible JSON. "
                 "No successful case was created."
             )
         except (InvestigationValidationError, RetrievalError) as error:

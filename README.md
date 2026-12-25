@@ -104,3 +104,10 @@ route an expert consultation. It does not prescribe treatment, confirm disease,
 or fetch live weather or soil data. Current RAG coverage and multilingual search
 are limited. The initial investigation uses two sequential local model requests;
 follow-up answers reuse visual observations and require one analysis request.
+
+## Optional hosted inference (feasibility)
+
+Local Ollama remains the default. An opt-in Google-hosted model client is
+available for sample-only demonstrations; it requires separate credentials and
+live verification. See [cloud deployment prerequisites](docs/cloud-deployment.md).
+This does not yet provide a deployed URL or persistent cloud database.
