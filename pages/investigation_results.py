@@ -41,9 +41,17 @@ def _render_latest_submission() -> None:
         st.write(f"**Status:** {case['status']}")
         st.write(f"**Submitted:** {case['created_at']}")
         render_status_chip("Investigation complete", tone="success")
-        st.info(
-            "The report uses crop-specific RAG evidence and model analysis."
-        )
+        report = case["report"]
+        if report and report.retrieved_evidence:
+            st.info(
+                "Crop-specific passages were retrieved for model analysis. "
+                "Retrieval alone does not confirm a diagnosis."
+            )
+        else:
+            st.info(
+                "No crop-specific evidence was retrieved. "
+                "The investigation uses model analysis and requires caution."
+            )
         render_investigation_report(case["report"])
 
 

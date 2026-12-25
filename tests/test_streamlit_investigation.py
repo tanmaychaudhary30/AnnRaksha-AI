@@ -90,7 +90,7 @@ class StreamlitInvestigationTests(unittest.TestCase):
         self.assertEqual(len(at.exception), 0)
         self.assertTrue(
             any(
-                "crop-specific RAG evidence" in item.value
+                "No crop-specific evidence was retrieved" in item.value
                 for item in at.info
             )
         )

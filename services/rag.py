@@ -153,6 +153,56 @@ def _build_fts_query(query: str) -> str:
     return " AND ".join(f'"{term}"' for term in terms)
 
 
+# Narrow, explicit symptom vocabulary for the first retrieval milestone.
+# Do not use unrestricted prefixes: "yellow*" also matches insect coloration,
+# and "wilt*" can match disease lists instead of descriptions of symptoms.
+_CASE_SYMPTOM_GROUPS = (
+    (
+        re.compile(r"\b(?:yellow|yellowing|yellowed|chlorosis|chlorotic)\b", re.I),
+        (
+            "yellowing", "chlorosis", "chlorotic", "yellow leaves",
+            "yellow leaf", "yellow foliage", "leaves turning yellow",
+            "leaves turn yellow", "leaf yellowing",
+        ),
+    ),
+    (
+        re.compile(r"\b(?:wilt|wilting|wilted|wilts)\b", re.I),
+        (
+            "wilting", "wilted", "wilts", "leaves wilt", "plants wilt",
+        ),
+    ),
+)
+_CASE_STOP_WORDS = frozenset(
+    "a an and are as at be been being but by can could did do does for from "
+    "had has have how i in is it its my of on or our that the their them "
+    "there these they this those to was we were what when where which who "
+    "will with would you your".split()
+)
+
+
+def _build_case_fts_query(query: str, symptom_query: str) -> str | None:
+    # Expand only known symptom concepts explicitly mentioned in the farmer's
+    # symptom description. Other context still reaches the model unchanged.
+    variants = dict.fromkeys(
+        phrase
+        for pattern, phrases in _CASE_SYMPTOM_GROUPS
+        if pattern.search(symptom_query)
+        for phrase in phrases
+    )
+    if variants:
+        return " OR ".join(f'"{phrase}"' for phrase in variants)
+
+    # Conservative fallback for other English queries. This does not implement
+    # Hindi-to-English translation, semantic relevance, or negation detection.
+    terms = dict.fromkeys(
+        term for term in re.findall(r"[a-z0-9]+", query.lower())
+        if term not in _CASE_STOP_WORDS and not term.isdigit()
+    )
+    if not terms:
+        return None
+    return " AND ".join(f'"{term}"' for term in terms)
+
+
 class RAGIndex:
     def __init__(
         self,
@@ -338,7 +388,34 @@ class RAGIndex:
         if limit < 1:
             raise ValueError("limit must be at least 1.")
 
-        fts_query = _build_fts_query(query)
+        return self._retrieve_fts(_build_fts_query(query), crop=crop, limit=limit)
+
+    def retrieve_case_evidence(
+        self,
+        query: str,
+        *,
+        symptom_query: str,
+        crop: SupportedCrop,
+        limit: int = 3,
+    ) -> list[EvidenceChunk]:
+        """Return lexical candidate context, not confirmed diagnostic evidence."""
+        if limit < 1:
+            raise ValueError("limit must be at least 1.")
+        fts_query = _build_case_fts_query(query, symptom_query)
+        if fts_query is None:
+            return []
+        return self._retrieve_fts(
+            fts_query, crop=crop, limit=limit, exclude_uncertain=True,
+        )
+
+    def _retrieve_fts(
+        self,
+        fts_query: str,
+        *,
+        crop: SupportedCrop | None,
+        limit: int,
+        exclude_uncertain: bool = False,
+    ) -> list[EvidenceChunk]:
         params: list[object] = [fts_query]
         sql = """
             SELECT source_id, crop, document_name, text, source_title,
@@ -353,7 +430,9 @@ class RAGIndex:
             sql += " AND crop = ?"
             params.append(crop)
 
-        sql += " ORDER BY bm25(rag_chunks_fts) LIMIT ?"
+        if exclude_uncertain:
+            sql += " AND uncertain = 0"
+        sql += " ORDER BY bm25(rag_chunks_fts), rowid LIMIT ?"
         params.append(limit)
 
         rows = self._connection.execute(sql, params).fetchall()

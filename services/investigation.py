@@ -146,8 +146,11 @@ Rules:
 6. Request expert review when evidence is insufficient or conflicting.
 7. Do not provide pesticide or fertilizer prescriptions.
 8. Do not invent citations or agricultural sources.
-9. Use retrieved evidence only as supporting context; do not treat it as a
-   confirmed diagnosis or invent citations.
+9. Retrieved passages are candidate context from a keyword search, not
+   confirmation of a cause. Check their relevance before citing them.
+   A symptom match alone does not establish its cause. Do not treat missing
+   information as contradicting evidence. Do not present pending metadata
+   as verified or invent citations. Keep other plausible causes under review.
 10. Use no more than three distinct possible causes.
 11. Use only the supplied crop, context and images.
 12. Return a structured investigation report.
@@ -212,7 +215,7 @@ class InvestigationService:
         *,
         rag_index: RAGIndex,
         model_client: GemmaClient,
-        retrieval_limit: int = 5,
+        retrieval_limit: int = 3,
     ) -> None:
         self.rag_index = rag_index
         self.model_client = model_client
@@ -223,8 +226,12 @@ class InvestigationService:
         investigation: InvestigationInput,
     ) -> tuple[EvidenceChunk, ...]:
         try:
-            evidence = self.rag_index.retrieve(
+            evidence = self.rag_index.retrieve_case_evidence(
                 build_retrieval_query(investigation),
+                symptom_query=" ".join((
+                    investigation.problem_description,
+                    investigation.symptom_progression,
+                )),
                 crop=investigation.crop,
                 limit=self.retrieval_limit,
             )

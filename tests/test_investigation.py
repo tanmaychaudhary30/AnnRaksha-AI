@@ -92,10 +92,11 @@ class FakeRAGIndex:
         self.error = error
         self.calls = []
 
-    def retrieve(self, query, *, crop, limit):
+    def retrieve_case_evidence(self, query, *, symptom_query, crop, limit):
         self.calls.append({
             "query": query,
             "crop": crop,
+            "symptom_query": symptom_query,
             "limit": limit,
         })
         if self.error:
@@ -142,6 +143,11 @@ class InvestigationServiceTests(unittest.TestCase):
         self.assertIs(call["response_model"], InvestigationReport)
         self.assertEqual(call["images"], investigation.image_bytes)
         self.assertEqual(rag_index.calls[0]["crop"], "tomato")
+        self.assertEqual(rag_index.calls[0]["limit"], 3)
+        self.assertEqual(
+            rag_index.calls[0]["symptom_query"],
+            "Older leaves are turning yellow. Symptoms started this week.",
+        )
         self.assertEqual(report.retrieved_evidence, [make_evidence()])
         for expected in (
             "tomato",
