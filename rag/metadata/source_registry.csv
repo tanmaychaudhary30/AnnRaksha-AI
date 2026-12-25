@@ -1,0 +1,11 @@
+﻿document_id,crop,document_title,publisher,authors,publication_date,source_url,local_file,topics,license_status,review_status
+TOMATO-001,tomato,Integrated Pest Management approaches against major insect pests and diseases of Tomato,ICAR-NCIPM,Raghavendra K.V.; Rekha Balodi; Subhash Chander,February 2023,https://ncipm.icar.gov.in,rag/documents/tomato/tomato_ipm_icar.pdf,Tomato pests; early blight; late blight; leaf curl; integrated pest management,unverified,inspected
+CHICKPEA-001,chickpea,,,,,,rag/documents/chickpea/chickpea.pdf,,unverified,metadata_pending
+MAIZE-001,maize,,,,,,rag/documents/maize/maize.pdf,,unverified,metadata_pending
+MUSTARD-001,rapeseed_mustard,,,,,,rag/documents/mustard/mustard.pdf,,unverified,metadata_pending
+RICE-001,rice,,,,,,rag/documents/rice/rice.pdf,,unverified,metadata_pending
+RICE-002,rice,,,,,,rag/documents/supplementary/icar_ccari_rice_disease_management.pdf,,unverified,metadata_pending
+CHICKPEA-002,chickpea,,,,,,rag/documents/supplementary/icrisat_chickpea_wilt_diagnosis.pdf,,unverified,metadata_pending
+TOMATO-002,tomato,,,,,,rag/documents/tomato/tomato.pdf,,unverified,metadata_pending
+WHEAT-001,wheat,,,,,,rag/documents/wheat/wheat.pdf,,unverified,metadata_pending
+MAIZE-002,maize,Fall Armyworm (Spodoptera frugiperda),Tamil Nadu Agricultural University,,Updated May 2023,https://agritech.tnau.ac.in/crop_protection/maize/crop_prot_maize_fall_armyworm.html,rag/documents/maize/tnau_maize_fall_armyworm.pdf,Fall Armyworm; Spodoptera frugiperda; leaf scraping; whorl damage; pest identification,unverified,inspected

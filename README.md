@@ -1,2 +1,53 @@
 # AnnRaksha-AI
-An Agentic AI-based crop health investigation and decision-support system.
+
+AnnRaksha AI is a local crop-health investigation and decision-support MVP.
+
+## Local development
+
+```powershell
+cd C:\Users\chaud\AnnRaksha\AnnRaksha-AI
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+$env:ANNRAKSHA_DEV_MODE = "true"
+$env:ANNRAKSHA_DB_PATH = "data/annraksha.sqlite3"
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+Open `http://localhost:8501`.
+
+Development mode is explicitly labelled in the application and is not
+production authentication.
+
+## Google OAuth
+
+Create a Google OAuth 2.0 web client with this authorized redirect URI:
+
+```text
+http://localhost:8501/oauth2callback
+```
+
+Copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml`, then
+replace the placeholder values. Set `ANNRAKSHA_DEV_MODE=false` before using
+OAuth.
+
+## Ollama and Gemma
+
+The application uses `gemma4:12b` through Ollama. Start Ollama and ensure the
+model is available:
+
+```powershell
+ollama serve
+ollama list
+```
+
+If Ollama or Gemma is unavailable, the investigation page displays an explicit
+error and keeps the farmer's input on screen.
+
+## Tests
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p "test_*.py" -v
+.\.venv\Scripts\python.exe -B test_category_rules.py
+.\.venv\Scripts\python.exe -B test_evidence_validation.py
+.\.venv\Scripts\python.exe -B test_hypothesis_overlap.py
+.\.venv\Scripts\python.exe -B test_uncertainty_validation.py
+```

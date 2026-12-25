@@ -1,0 +1,32 @@
+
+{
+  "example_id": "ANN-0001",
+  "crop": null,
+  "language": "en",
+  "farmer_input": {
+    "description": null,
+    "images": [],
+    "soil_information": null,
+    "weather_information": null,
+    "fertilizer_history": null
+  },
+  "observations": [],
+  "possible_causes": [
+    {
+      "cause": null,
+      "category": null,
+      "supporting_evidence": [],
+      "contradicting_evidence": [],
+      "missing_evidence": [],
+      "status": "unconfirmed"
+    }
+  ],
+  "follow_up_questions": [],
+  "evidence_sources": [],
+  "investigation_status": "inconclusive",
+  "expert_review": {
+    "required": true,
+    "status": "pending",
+    "reviewer": null
+  }
+}

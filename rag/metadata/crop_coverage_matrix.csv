@@ -1,0 +1,7 @@
+﻿crop,disease_pest_names,diagnostic_symptoms,causal_organisms,favourable_conditions,monitoring_etl,management,main_gap
+tomato,good,good,good,partial,good,good,"Validate extracted tables and expand diagnostic coverage"
+rice,good,good,good,partial,good,good,"Check duplicated sections and verify false smut coverage"
+chickpea,good,partial,good,partial,good,good,"Add Ascochyta blight and Botrytis grey mould diagnostic references"
+wheat,good,partial,partial,partial,good,good,"Add detailed rust and fungal disease symptom references"
+maize,good,not_verified,partial,not_verified,partial,partial,"Add symptom-focused disease and Fall Armyworm references"
+rapeseed_mustard,good,not_verified,partial,not_verified,partial,partial,"Add symptom-focused disease diagnostic references"

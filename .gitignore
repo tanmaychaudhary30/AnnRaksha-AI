@@ -221,3 +221,25 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local application database
+data/*.sqlite3
+
+# AnnRaksha AI - additional security exclusions
+.env.*
+!.env.example
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.pem
+*.key
+
+# Local agricultural knowledge corpus
+rag/documents/
+rag/extracted/
+rag/rag_index.sqlite3
+
+# Local metadata backups
+rag/metadata/*_backup.csv
