@@ -4,6 +4,7 @@ from tools.category_rules import check_category
 from tools.schemas import InvestigationReport
 from components.voice import tr
 from components.weather import render_weather_context
+from components.soil import render_soil_context
 
 
 def render_demo_notice() -> None:
@@ -86,6 +87,7 @@ def render_investigation_report(report: InvestigationReport, language: str = "en
 
     with details_tab:
         render_weather_context(report.weather, language)
+        render_soil_context(report.soil, language)
         if report.agent_trace:
             with st.expander("Agent workflow and validation"):
                 for step in report.agent_trace:

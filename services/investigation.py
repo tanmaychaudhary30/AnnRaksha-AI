@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 import sqlite3
+import json
 from hashlib import sha256
 from typing import Any
 from uuid import uuid4
@@ -12,6 +13,7 @@ from services.rag import RAGIndex
 from tools.category_rules import check_category
 from tools.model_client import GemmaClient, GeminiClient
 from tools.weather import WeatherClient, WeatherContext, WeatherError, WeatherLocation
+from tools.soil import SoilSample
 from tools.schemas import (
     AgentStep, EvidenceChunk, InvestigationReport, Observation, SupportedCrop,
     VisualObservationResult,
@@ -51,6 +53,7 @@ class InvestigationInput:
     image_bytes: tuple[bytes, ...]
     image_names: tuple[str, ...]
     weather_location: WeatherLocation | None = None
+    soil: SoilSample | None = None
 
 
 def prepare_uploaded_images(uploaded_images: list[Any]) -> tuple[bytes, ...]:
@@ -143,6 +146,23 @@ def build_investigation_prompt(
         weather_text = ("WEATHER CONTEXT: unavailable or not requested. Do not invent local "
                         "weather values; farmer weather statements remain unverified. Do not label any claim WEATHER CONTEXT as if external data existed.")
 
+    if investigation.soil is not None:
+        soil_text = (
+            "SOIL CONTEXT (user-entered, unverified by this app; not a regional estimate):\n"
+            + investigation.soil.model_dump_json() + "\n"
+            + "Deterministic completeness review: " + json.dumps(investigation.soil.review())
+            + "\nThe reported ratings are copied from the source, not independently calculated. "
+              "Use as contextual clues only. Cite actual reported parameters as SOIL PH, SOIL EC, "
+              "SOIL OC, SOIL N, SOIL P, SOIL K, SOIL S, SOIL ZN, SOIL FE, SOIL CU, "
+              "SOIL MN, SOIL B or SOIL TEXTURE. Do not cite missing parameters. "
+              "For soil-marked hypothesis claims use qualitative interpretations only; "
+              "do not restate numerical soil readings in free text. The backend displays "
+              "exact reported measurements separately."
+        )
+    else:
+        soil_text = ("SOIL CONTEXT: no structured soil sample supplied. Do not invent soil values or "
+                     "ratings or cite a SOIL parameter as if supplied.")
+
     return f"""
 You are the Investigation Agent for AnnRaksha AI.
 
@@ -175,6 +195,8 @@ Retrieved agricultural evidence:
 
 {weather_text}
 
+{soil_text}
+
 Rules:
 1. Separate image-derived observations from farmer-reported observations.
 2. Do not invent image observations or farmer-provided facts.
@@ -201,7 +223,14 @@ Rules:
     weather-related disease context when relevant. Forecasts cannot explain earlier
     symptoms. Weather alone cannot confirm a cause or irrigation need; do not infer
     soil moisture, leaf wetness, pest presence or farm rainfall from regional values.
-17. Ask the single highest-priority unanswered follow-up question if needed. Do not repeat a question already asked, even if the answer was unknown. All cases
+17. If soil context is supplied, compare crop symptoms, soil properties, reported
+    nutrient ratings and management history with retrieved agricultural passages.
+    Do not convert nutrient units or oxide/elemental basis, invent a laboratory
+    method, derive universal low/high thresholds, or assume the soil result proves
+    a plant nutrient deficiency, toxicity, or disease. Do not give fertilizer doses.
+    An unknown or old sample date is uncertainty, not a contradiction. Soil
+    context is separate from numbered agricultural evidence.
+18. Ask the single highest-priority unanswered follow-up question if needed. Do not repeat a question already asked, even if the answer was unknown. All cases
     remain inconclusive and will be evaluated by the Validation Agent.
 """.strip()
 
@@ -406,6 +435,13 @@ class InvestigationService:
                          if weather.status == "available" else
                          "Weather unavailable; investigation continues without external weather estimates."),
             ))
+        if investigation.soil is not None:
+            review = investigation.soil.review()
+            trace.append(AgentStep(
+                role="Soil Tool", action="Validate and summarize manually supplied soil context",
+                outcome=f"{len(review['recorded_parameters'])}/12 Soil Health Card parameters reported; "
+                        "ratings and units preserved; no laboratory verification or diagnosis.",
+            ))
         prompt = build_investigation_prompt(investigation, evidence, visual=visual, weather=weather)
         draft = self.investigation_agent.analyze(prompt)
         trace.append(AgentStep(
@@ -431,6 +467,7 @@ class InvestigationService:
             image_quality=visual.image_quality,
             visual_input_fingerprint=fingerprint,
             weather=weather,
+            soil=investigation.soil,
         )
         if not any(item.source == "image_derived" for item in report.observations):
             notice = ("विश्वसनीय दृश्य लक्षण नहीं मिले; अधिक स्पष्ट फोटो की आवश्यकता है।"

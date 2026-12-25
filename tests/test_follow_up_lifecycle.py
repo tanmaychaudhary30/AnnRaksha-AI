@@ -63,6 +63,7 @@ class FollowUpLifecycleTests(unittest.TestCase):
         self.ui.checkbox.return_value = False
         self.ui.text_area.return_value = ""
         self.model = MagicMock(return_value=self.report)
+        self.raw_soil = {}
         self.page = Path(__file__).resolve().parents[1] / "pages/new_investigation.py"
 
     def render(self, *, action=None, answer="", unknown=False, rerun=False):
@@ -72,7 +73,8 @@ class FollowUpLifecycleTests(unittest.TestCase):
         with patch.dict(sys.modules, {
             "streamlit": self.ui, "components.layout": MagicMock(),
         }), patch("services.investigation.run_investigation", self.model), \
-                patch("tools.model_client.GemmaClient"):
+                patch("tools.model_client.GemmaClient"), \
+                patch("components.soil.render_soil_inputs", return_value=self.raw_soil):
             if rerun:
                 with self.assertRaises(RerunRequested):
                     runpy.run_path(str(self.page))
@@ -149,6 +151,21 @@ class FollowUpLifecycleTests(unittest.TestCase):
         self.model.assert_not_called()
         self.assertNotIn("pending_follow_up", self.ui.session_state)
         self.assertEqual(self.saved_cases(), [])
+
+    def test_soil_context_forwarded_and_retained_for_follow_up(self):
+        self.raw_soil = {"source": "card_transcribed", "ph": "6.5"}
+        self.submit_initial(rerun=True)
+        self.assertEqual(self.model.call_args.args[0].soil.ph, 6.5)
+        self.assertEqual(self.ui.session_state["pending_follow_up"]["investigation"].soil.ph, 6.5)
+        self.render(action="Continue", answer="No changes", rerun=True)
+        self.assertEqual(self.model.call_args.args[0].soil.ph, 6.5)
+
+    def test_invalid_soil_prevents_case_and_model_call(self):
+        self.raw_soil = {"source": "card_transcribed", "ph": "15"}
+        self.submit_initial(rerun=False)
+        self.model.assert_not_called()
+        self.assertEqual(self.saved_cases(), [])
+        self.assertNotIn("pending_follow_up", self.ui.session_state)
 
     def test_initial_report_with_questions_enters_pending_state(self):
         self.submit_initial(rerun=True)

@@ -209,6 +209,28 @@ class ValidationAgent:
                             retained_weather.append(item)
                     setattr(cause, attribute, retained_weather)
 
+            # Soil markers identify supplied parameters, not independent RAG sources.
+            # Only uppercase SOIL markers are checked; ordinary literature wording
+            # about "soil pH" must not be confused with case data.
+            available_soil = report.soil.available_parameters() if report.soil is not None else set()
+            for attribute in ("supporting_evidence", "contradicting_evidence"):
+                retained_soil = []
+                for item in getattr(cause, attribute):
+                    markers = [marker.upper() for marker in re.findall(
+                        r"\bSOIL\s+((?i:PH|EC|OC|TEXTURE|N|P|K|S|ZN|FE|CU|MN|B|CONTEXT))\b", item)]
+                    if any(marker not in available_soil and
+                           (marker != "CONTEXT" or report.soil is None) for marker in markers):
+                        notes.append(f"{cause.cause}: unsupported soil parameter reference removed: {item}")
+                        cause.evidence_strength = "weak"
+                    elif markers and re.search(r"\d", re.sub(r"\bEVIDENCE\s+\d+\b|P2O5|K2O", "", item, flags=re.I)):
+                        # Deliberately conservative: raw numeric soil readings are
+                        # displayed directly from the sample, not model paraphrases.
+                        notes.append(f"{cause.cause}: numeric soil-marked claim removed; consult the source table: {item}")
+                        cause.evidence_strength = "weak"
+                    else:
+                        retained_soil.append(item)
+                setattr(cause, attribute, retained_soil)
+
             # Move explicit lack-of-information statements out of contradiction.
             # This is intentionally a conservative phrase guard, not semantic analysis.
             retained = []

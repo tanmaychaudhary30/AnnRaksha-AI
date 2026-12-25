@@ -128,3 +128,13 @@ weather snapshot is stored with the existing case report, subject to the
 same temporary database limitations. A failed weather request is explicitly
 recorded and case analysis continues. See [weather intelligence](weather-intelligence.md)
 for the live test, terms, source attribution and modeled-data limitations.
+
+## Optional soil context
+
+The investigation form accepts manually transcribed, non-sensitive sample soil
+values/ratings only. Users choose the provenance and optional sample date.
+The 12 Soil Health Card parameters are represented as optional structured
+inputs without automatic classification or fertilizer recommendations. Soil
+data travel through the existing consent-protected hosted analysis request
+and are saved in the case report. No new secret, external soil service or
+database migration is required. See [soil intelligence](soil-intelligence.md).

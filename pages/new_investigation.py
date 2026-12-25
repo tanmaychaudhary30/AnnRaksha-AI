@@ -8,6 +8,8 @@ from components.layout import render_page_header, render_status_chip
 from components.voice import (tr, prepare_voice_text, voice_form_controls,
                               handle_transcription, render_speech)
 from components.weather import render_town_search, select_weather_location
+from components.soil import render_soil_inputs
+from tools.soil import parse_soil_input, SoilInputError
 from services.crop_catalog import CROP_LABELS
 from services.database import Database, DatabaseAccessError
 from services.investigation import (
@@ -69,6 +71,7 @@ def _input_from_state(
     image_bytes,
     image_names,
     weather_location=None,
+    soil=None,
 ) -> InvestigationInput:
     return InvestigationInput(
         crop=crop,
@@ -82,6 +85,7 @@ def _input_from_state(
         image_bytes=image_bytes,
         image_names=image_names,
         weather_location=weather_location,
+        soil=soil,
     )
 
 
@@ -146,6 +150,7 @@ def _finish_pending(*, database: Database, farmer_id: str, pending: dict) -> Non
 
     st.session_state.pop("pending_follow_up", None)
     st.session_state.pop(f"intake_{farmer_id}_weather_results", None)
+    st.session_state[f"intake_{farmer_id}_soil_generation"] = uuid4().hex
     st.session_state["selected_investigation_id"] = saved["id"]
     st.success(f"Investigation {saved['id']} completed and saved.")
     st.info("This report is unconfirmed. Missing information and expert review "
@@ -388,10 +393,12 @@ def render() -> None:
                 height=90,
             )
 
+        soil_key = prefix + "_" + st.session_state.get(prefix + "_soil_generation", "initial")
+        raw_soil = render_soil_inputs(soil_key, language)
         consent = True
         if hosted:
-            st.warning(tr(language, "Cloud demo: use non-sensitive sample photos and descriptions only. Google receives the supplied images, crop context and retrieved passages; free-tier inputs may be used to improve its services.",
-                "क्लाउड डेमो: केवल गैर-निजी नमूने इस्तेमाल करें। Google को तस्वीरें, फसल की जानकारी और संदर्भ भेजे जाते हैं; मुफ़्त सेवा में यह जानकारी सेवाएँ सुधारने में उपयोग हो सकती है।"))
+            st.warning(tr(language, "Cloud demo: use non-sensitive sample photos and descriptions only. Google receives the supplied images, crop and optional soil/weather context, and retrieved passages; free-tier inputs may be used to improve its services.",
+                "क्लाउड डेमो: केवल गैर-निजी नमूने इस्तेमाल करें। Google को तस्वीरें, फसल व वैकल्पिक मिट्टी/मौसम की जानकारी और संदर्भ भेजे जाते हैं; मुफ़्त सेवा में यह जानकारी सेवाएँ सुधारने में उपयोग हो सकती है।"))
             consent = st.checkbox(tr(language, "I agree to send this sample case to the hosted AI service.",
                 "मैं यह नमूना केस होस्टेड AI को भेजने की सहमति देता/देती हूँ।"), key=prefix + "_consent")
         submitted = st.form_submit_button(
@@ -434,6 +441,7 @@ def render() -> None:
             if camera_image is not None:
                 selected_uploads.insert(0, camera_image)
             image_bytes = prepare_uploaded_images(selected_uploads)
+            soil = parse_soil_input(raw_soil)
             investigation = _input_from_state(
                 crop=field["crop"],
                 problem_description=problem_description,
@@ -446,6 +454,7 @@ def render() -> None:
                 image_bytes=image_bytes,
                 image_names=tuple(item.name for item in selected_uploads),
                 weather_location=weather_location,
+                soil=soil,
             )
 
             with st.spinner("Running crop observation and investigation agents..."):
@@ -479,6 +488,8 @@ def render() -> None:
 
             _finish_pending(database=database, farmer_id=farmer_id, pending=pending)
 
+        except SoilInputError as error:
+            st.error(tr(language, f"Soil information: {error}", f"मिट्टी की जानकारी जाँचें: {error}"))
         except InvestigationInputError as error:
             st.error(str(error))
         except (ModelTimeoutError, ModelConfigurationError) as error:

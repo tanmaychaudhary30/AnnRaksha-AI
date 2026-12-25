@@ -141,7 +141,7 @@ flowchart TD
 
 The prototype requests agricultural expert review; it does not actually book or
 route an expert consultation. It does not prescribe treatment, confirm disease,
-or fetch live weather or soil data. Current RAG coverage and multilingual search
+or fetch plot-level laboratory soil data; optional [regional weather](docs/weather-intelligence.md) and [structured soil context](docs/soil-intelligence.md) are incorporated when supplied. Current RAG coverage and multilingual search
 are limited. The initial investigation uses two sequential local model requests;
 follow-up answers reuse visual observations and require one analysis request.
 Hosted inference adds at most one source-review request per investigation or
@@ -160,9 +160,9 @@ regression and live scenario verification before updating that deployment.
 
 ## Limitations and future work
 
-Prioritize structured soil/nutrient analysis, live verification of the regional weather feature for
+Prioritize live verification of regional weather and structured soil/nutrient context for
 PS11, durable cloud storage, actual agronomist review, improved multilingual
-search. English/Hindi voice assistance is available in the investigation workflow; see [voice assistance](docs/voice-assistance.md) for device/provider limits and consent requirements. The optional weather API provides regional model estimates, not field-level observations. No soil API is currently called. No pesticide/fertilizer prescription, confirmed diagnosis, or verified
+search. English/Hindi voice assistance is available in the investigation workflow; see [voice assistance](docs/voice-assistance.md) for device/provider limits and consent requirements. The optional weather API provides regional model estimates, not field-level observations. Soil input supports the 12 Soil Health Card parameters with source provenance, original units and user-reported ratings; no external plot-level soil API is called. No pesticide/fertilizer prescription, confirmed diagnosis, or verified
 expert consultation is produced. Data.gov.in market-price features are outside
 the immediate PS11 scope. Free-tier inference and hosting availability can vary;
 use synthetic or non-sensitive sample data only in the hosted demo.

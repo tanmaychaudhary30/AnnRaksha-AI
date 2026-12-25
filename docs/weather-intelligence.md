@@ -80,7 +80,7 @@ python -B -m scripts.smoke_weather --town Mathura --region "Uttar Pradesh"
 For the live deployed workflow, select a public nearby demo town, submit a
 non-sensitive sample crop case, check the weather details and verify that
 follow-up keeps the displayed fetched time unchanged. Repeat without selecting
-weather. Actual provider availability and deployed UI still require testing.
+weather. The user completed the live provider smoke on 25 Dec 2026 (geocoding first returned ambiguous matches, then a district-qualified query successfully retrieved and validated all six days). Deployed UI and integrated case verification still require testing.
 
 Official resources: [forecast documentation](https://open-meteo.com/en/docs),
 [geocoding](https://open-meteo.com/en/docs/geocoding-api),
