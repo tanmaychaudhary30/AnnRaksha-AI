@@ -60,6 +60,26 @@ class EvidenceChunk(BaseModel):
     uncertain: bool
 
 
+class VisualObservationResult(BaseModel):
+    """Visible image observations only; no diagnosis or farmer facts."""
+    symptoms: list[str]
+    image_quality: str
+
+
+class InvestigationDraft(BaseModel):
+    """Model-generated hypotheses; observations and evidence are backend-owned."""
+    crop: SupportedCrop
+    possible_causes: list[PossibleCause] = Field(max_length=3)
+    missing_information: list[str]
+    follow_up_questions: list[str]
+
+
+class AgentStep(BaseModel):
+    role: str
+    action: str
+    outcome: str
+
+
 class InvestigationReport(BaseModel):
     crop: SupportedCrop
     observations: list[Observation]
@@ -70,3 +90,7 @@ class InvestigationReport(BaseModel):
     expert_review_required: bool
     treatment_recommendation: None
     retrieved_evidence: list[EvidenceChunk] = Field(default_factory=list)
+    image_quality: str | None = None
+    visual_input_fingerprint: str | None = None
+    agent_trace: list[AgentStep] = Field(default_factory=list)
+    validation_notes: list[str] = Field(default_factory=list)

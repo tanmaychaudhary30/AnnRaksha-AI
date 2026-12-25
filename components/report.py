@@ -82,6 +82,15 @@ def render_investigation_report(report: InvestigationReport) -> None:
                     st.caption("No contradicting evidence listed.")
 
     with details_tab:
+        if report.agent_trace:
+            with st.expander("Agent workflow and validation"):
+                for step in report.agent_trace:
+                    st.write(f"**{step.role}:** {step.action}")
+                    st.caption(step.outcome)
+                if report.image_quality:
+                    st.write(f"**Image quality:** {report.image_quality}")
+                for note in report.validation_notes:
+                    st.write(f"- {note}")
         st.subheader("Uncertainty and escalation")
         st.write(f"**Diagnosis status:** {report.diagnosis_status}")
         st.write(

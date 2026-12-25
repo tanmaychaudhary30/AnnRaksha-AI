@@ -1,15 +1,20 @@
 from dataclasses import dataclass
 from datetime import datetime
 import sqlite3
+from hashlib import sha256
 from typing import Any
 from uuid import uuid4
 
 from services.case_store import add_case
+from services.agents import ObservationAgent, InvestigationAgent, ValidationAgent
 from services.crop_catalog import CROP_LABELS
 from services.rag import RAGIndex
 from tools.category_rules import check_category
 from tools.model_client import GemmaClient
-from tools.schemas import EvidenceChunk, InvestigationReport, SupportedCrop
+from tools.schemas import (
+    AgentStep, EvidenceChunk, InvestigationReport, Observation, SupportedCrop,
+    VisualObservationResult,
+)
 
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -79,6 +84,8 @@ def prepare_uploaded_images(uploaded_images: list[Any]) -> tuple[bytes, ...]:
 def build_investigation_prompt(
     investigation: InvestigationInput,
     evidence: tuple[EvidenceChunk, ...] = (),
+    *,
+    visual: VisualObservationResult | None = None,
 ) -> str:
     affected_parts = (
         ", ".join(investigation.affected_parts)
@@ -107,11 +114,21 @@ def build_investigation_prompt(
             "Return an inconclusive report and request expert review."
         )
 
+    if visual is None:
+        observation_context = "Analyze all submitted images."
+    else:
+        symptoms = "\n".join(f"- {item}" for item in visual.symptoms) or "None identified."
+        observation_context = (
+            "No raw images are supplied to this stage. Use only these "
+            "unconfirmed visual observations from the Observation Agent:\n"
+            f"{symptoms}\nImage quality: {visual.image_quality}"
+        )
+
     return f"""
 You are the Investigation Agent for AnnRaksha AI.
 
-Analyze one crop-health case using the selected crop, farmer information,
-and all submitted images as one investigation request.
+Analyze one crop-health case using the selected crop and farmer information.
+{observation_context}
 
 Selected crop: {investigation.crop}
 Response language: {investigation.language}
@@ -155,6 +172,12 @@ Rules:
 11. Use only the supplied crop, context and images.
 12. Return a structured investigation report.
 13. Write report strings in the requested response language.
+14. Give one distinct cause per hypothesis. Cite a numbered passage only for
+    a claim it actually supports. A disease listing is not a symptom description.
+15. Contradictions must oppose that specific hypothesis, not another cause.
+    Missing information is not contradiction. Prefer concise evidence statements.
+16. Ask the single highest-priority follow-up question if needed. All cases
+    remain inconclusive and will be evaluated by the Validation Agent.
 """.strip()
 
 
@@ -210,6 +233,7 @@ def build_retrieval_query(investigation: InvestigationInput) -> str:
 
 
 class InvestigationService:
+    """Supervisor: coordinate observation, retrieval, hypothesis and validation."""
     def __init__(
         self,
         *,
@@ -220,18 +244,24 @@ class InvestigationService:
         self.rag_index = rag_index
         self.model_client = model_client
         self.retrieval_limit = retrieval_limit
+        self.observation_agent = ObservationAgent(model_client)
+        self.investigation_agent = InvestigationAgent(model_client)
+        self.validation_agent = ValidationAgent()
 
     def _retrieve_evidence(
         self,
         investigation: InvestigationInput,
+        visual: VisualObservationResult,
     ) -> tuple[EvidenceChunk, ...]:
         try:
+            visual_text = " ".join(visual.symptoms)
             evidence = self.rag_index.retrieve_case_evidence(
-                build_retrieval_query(investigation),
+                " ".join((build_retrieval_query(investigation), visual_text)),
                 symptom_query=" ".join((
                     investigation.problem_description,
                     investigation.symptom_progression,
-                )),
+                    visual_text,
+                )).strip(),
                 crop=investigation.crop,
                 limit=self.retrieval_limit,
             )
@@ -242,27 +272,11 @@ class InvestigationService:
 
         return tuple(evidence)
 
-    @staticmethod
-    def _ensure_escalation(
-        report: InvestigationReport,
-        evidence: tuple[EvidenceChunk, ...],
-    ) -> InvestigationReport:
-        insufficient = (
-            not evidence
-            or not report.possible_causes
-            or bool(report.missing_information)
-            or any(
-                cause.evidence_strength == "weak"
-                for cause in report.possible_causes
-            )
-        )
-        if insufficient:
-            report.expert_review_required = True
-        return report
-
     def investigate(
         self,
         investigation: InvestigationInput,
+        *,
+        prior_report: InvestigationReport | None = None,
     ) -> InvestigationReport:
         if not investigation.problem_description.strip():
             raise InvestigationInputError(
@@ -273,23 +287,92 @@ class InvestigationService:
                 "Upload at least one crop image for the investigation."
             )
 
-        evidence = self._retrieve_evidence(investigation)
-        prompt = build_investigation_prompt(
-            investigation,
-            evidence,
+        trace = [
+            AgentStep(
+                role="Supervisor",
+                action="Check case input and select investigation path",
+                outcome="Crop description and image input present.",
+            )
+        ]
+        # Confirm that the cached visual observations refer to exactly these
+        # images, crop and response language. Old reports have no fingerprint.
+        digest = sha256()
+        for data in (investigation.crop.encode(), investigation.language.encode(),
+                     *investigation.image_bytes):
+            digest.update(len(data).to_bytes(8, "big"))
+            digest.update(data)
+        fingerprint = digest.hexdigest()
+        reuse = (
+            prior_report is not None
+            and prior_report.crop == investigation.crop
+            and prior_report.image_quality is not None
+            and prior_report.visual_input_fingerprint == fingerprint
+            and any(step.role == "Observation Agent" for step in prior_report.agent_trace)
         )
-        report = self.model_client.generate_structured(
-            prompt,
-            InvestigationReport,
-            images=investigation.image_bytes,
-        )
+        if reuse:
+            visual = VisualObservationResult(
+                symptoms=[
+                    item.symptom for item in prior_report.observations
+                    if item.source == "image_derived"
+                ],
+                image_quality=prior_report.image_quality,
+            )
+            observation_action = "Reuse observations for unchanged images"
+        else:
+            visual = self.observation_agent.observe(investigation)
+            observation_action = "Inspect crop images with vision model"
+        trace.append(AgentStep(
+            role="Observation Agent",
+            action=observation_action,
+            outcome=f"{len(visual.symptoms)} visible observations; "
+                    "farmer statements retained separately.",
+        ))
 
-        report.retrieved_evidence = list(evidence)
-        report = self._ensure_escalation(report, evidence)
-        return validate_investigation_report(
-            report,
-            selected_crop=investigation.crop,
+        evidence = self._retrieve_evidence(investigation, visual)
+        trace.append(AgentStep(
+            role="Investigation Agent",
+            action="Search crop-specific SQLite evidence using farmer and visual symptoms",
+            outcome=f"{len(evidence)} candidate passage(s) retrieved.",
+        ))
+        prompt = build_investigation_prompt(investigation, evidence, visual=visual)
+        draft = self.investigation_agent.analyze(prompt)
+        trace.append(AgentStep(
+            role="Investigation Agent",
+            action="Compare plausible causes with supplied observations and context",
+            outcome=f"{len(draft.possible_causes)} candidate hypotheses generated.",
+        ))
+        report = InvestigationReport(
+            crop=draft.crop,
+            observations=self.observation_agent.farmer_observations(investigation) + [
+                Observation(symptom=symptom, source="image_derived")
+                for symptom in visual.symptoms if symptom.strip()
+            ],
+            possible_causes=draft.possible_causes,
+            missing_information=draft.missing_information,
+            follow_up_questions=draft.follow_up_questions[:1],
+            diagnosis_status="inconclusive",
+            expert_review_required=True,
+            treatment_recommendation=None,
+            retrieved_evidence=list(evidence),
+            image_quality=visual.image_quality,
+            visual_input_fingerprint=fingerprint,
         )
+        report = self.validation_agent.validate(report, selected_crop=investigation.crop)
+        trace.append(AgentStep(
+            role="Validation Agent",
+            action="Check crop, categories, uncertainty and numbered evidence references",
+            outcome="Ranked unconfirmed hypotheses; expert review required. "
+                    "Semantic evidence support not independently verified.",
+        ))
+        trace.append(AgentStep(
+            role="Supervisor",
+            action="Choose next investigation action",
+            outcome="Request a follow-up or allow farmer finalization."
+                    if report.follow_up_questions and report.missing_information
+                    else "Report ready for farmer review.",
+        ))
+        report.agent_trace = trace
+        return report
 
 
 def run_investigation(
@@ -297,13 +380,14 @@ def run_investigation(
     *,
     client: GemmaClient,
     rag_index: RAGIndex | None = None,
+    prior_report: InvestigationReport | None = None,
 ) -> InvestigationReport:
     if rag_index is not None:
         service = InvestigationService(
             rag_index=rag_index,
             model_client=client,
         )
-        return service.investigate(investigation)
+        return service.investigate(investigation, prior_report=prior_report)
 
     try:
         with RAGIndex() as default_rag_index:
@@ -312,7 +396,7 @@ def run_investigation(
                 rag_index=default_rag_index,
                 model_client=client,
             )
-            return service.investigate(investigation)
+            return service.investigate(investigation, prior_report=prior_report)
     except RetrievalError:
         raise
     except (sqlite3.Error, OSError, ValueError) as error:

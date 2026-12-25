@@ -18,7 +18,8 @@ from tools.model_client import (
     MalformedModelOutputError,
     ModelConnectionError,
 )
-from tools.schemas import EvidenceChunk, InvestigationReport
+from tools.schemas import (EvidenceChunk, InvestigationReport, InvestigationDraft,
+                           VisualObservationResult)
 
 
 VALID_REPORT = {
@@ -83,6 +84,14 @@ class FakeClient:
         })
         if self.error:
             raise self.error
+        if response_model is VisualObservationResult:
+            return VisualObservationResult(
+                symptoms=[item.symptom for item in self.report.observations
+                          if item.source == "image_derived"],
+                image_quality="Test image quality",
+            )
+        if response_model is InvestigationDraft:
+            return InvestigationDraft.model_validate(self.report.model_dump())
         return self.report
 
 
@@ -138,15 +147,18 @@ class InvestigationServiceTests(unittest.TestCase):
         )
 
         self.assertEqual(report.crop, "tomato")
-        self.assertEqual(len(client.calls), 1)
-        call = client.calls[0]
-        self.assertIs(call["response_model"], InvestigationReport)
-        self.assertEqual(call["images"], investigation.image_bytes)
+        self.assertEqual(len(client.calls), 2)
+        observation_call, call = client.calls
+        self.assertIs(observation_call["response_model"], VisualObservationResult)
+        self.assertEqual(observation_call["images"], investigation.image_bytes)
+        self.assertIs(call["response_model"], InvestigationDraft)
+        self.assertNotIn("images", call)
+        self.assertIn("Brown leaf margins", call["prompt"])
         self.assertEqual(rag_index.calls[0]["crop"], "tomato")
         self.assertEqual(rag_index.calls[0]["limit"], 3)
         self.assertEqual(
             rag_index.calls[0]["symptom_query"],
-            "Older leaves are turning yellow. Symptoms started this week.",
+            "Older leaves are turning yellow. Symptoms started this week. Brown leaf margins",
         )
         self.assertEqual(report.retrieved_evidence, [make_evidence()])
         for expected in (
@@ -160,6 +172,75 @@ class InvestigationServiceTests(unittest.TestCase):
             "Retrieved agricultural evidence",
         ):
             self.assertIn(expected, call["prompt"])
+
+    def test_agent_trace_and_literal_farmer_observations(self):
+        investigation = make_input()
+        report = run_investigation(
+            investigation, client=FakeClient(),
+            rag_index=FakeRAGIndex(evidence=[make_evidence()]),
+        )
+        self.assertEqual(
+            {step.role for step in report.agent_trace},
+            {"Supervisor", "Observation Agent", "Investigation Agent", "Validation Agent"},
+        )
+        self.assertEqual(
+            [item.symptom for item in report.observations
+             if item.source == "farmer_description"],
+            [investigation.problem_description, investigation.symptom_progression],
+        )
+        self.assertEqual(report.image_quality, "Test image quality")
+        self.assertEqual(report.diagnosis_status, "inconclusive")
+        self.assertEqual(InvestigationReport.model_validate_json(report.model_dump_json()), report)
+
+    def test_follow_up_reuses_observation_agent_output_for_unchanged_images(self):
+        from dataclasses import replace
+        investigation = make_input()
+        client = FakeClient()
+        index = FakeRAGIndex(evidence=[make_evidence()])
+        original = run_investigation(investigation, client=client, rag_index=index)
+        self.assertEqual(len(client.calls), 2)
+        updated = run_investigation(
+            replace(investigation, additional_context="Follow-up question: When?\nFollow-up answer: Yesterday."),
+            client=client, rag_index=index, prior_report=original,
+        )
+        self.assertEqual(len(client.calls), 3)
+        self.assertIs(client.calls[-1]["response_model"], InvestigationDraft)
+        self.assertIn("Yesterday.", [item.symptom for item in updated.observations])
+        self.assertIn("Reuse observations", updated.agent_trace[1].action)
+
+    def test_changed_images_are_reobserved_instead_of_reusing_previous_case(self):
+        from dataclasses import replace
+        investigation = make_input()
+        client = FakeClient()
+        index = FakeRAGIndex()
+        original = run_investigation(investigation, client=client, rag_index=index)
+        new_report = run_investigation(
+            replace(investigation, image_bytes=(b"new-image",)),
+            client=client, rag_index=index, prior_report=original,
+        )
+        self.assertEqual(len(client.calls), 4)
+        self.assertNotEqual(original.visual_input_fingerprint, new_report.visual_input_fingerprint)
+
+    def test_validator_flags_invalid_reference_and_ranks_conservatively(self):
+        raw = InvestigationReport.model_validate(VALID_REPORT)
+        raw.possible_causes[0].evidence_strength = "strong"
+        raw.possible_causes[0].supporting_evidence = ["Evidence 9: test claim"]
+        report = run_investigation(
+            make_input(), client=FakeClient(report=raw),
+            rag_index=FakeRAGIndex(evidence=[make_evidence()]),
+        )
+        self.assertEqual(report.possible_causes[0].evidence_strength, "weak")
+        self.assertTrue(any("invalid numbered evidence" in note
+                            for note in report.validation_notes))
+        self.assertTrue(report.expert_review_required)
+
+    def test_legacy_report_is_not_reused_as_observation_agent_output(self):
+        client = FakeClient()
+        run_investigation(
+            make_input(), client=client, rag_index=FakeRAGIndex(),
+            prior_report=InvestigationReport.model_validate(VALID_REPORT),
+        )
+        self.assertEqual(len(client.calls), 2)
 
     def test_no_uploaded_images_is_rejected(self):
         with self.assertRaises(InvestigationInputError):

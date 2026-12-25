@@ -221,6 +221,7 @@ def _render_follow_up(
             report = run_investigation(
                 investigation,
                 client=GemmaClient(),
+                prior_report=pending["report"],
             )
     except (InvestigationInputError, InvestigationValidationError,
             ModelConnectionError, ModelInferenceError, ModelTimeoutError,
@@ -379,7 +380,7 @@ def render() -> None:
                 image_names=tuple(item.name for item in selected_uploads),
             )
 
-            with st.spinner("Running Gemma 4 12B investigation..."):
+            with st.spinner("Running crop observation and investigation agents..."):
                 report = run_investigation(
                     investigation,
                     client=GemmaClient(),

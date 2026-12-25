@@ -68,3 +68,39 @@ retry is performed.
 .\.venv\Scripts\python.exe -B test_hypothesis_overlap.py
 .\.venv\Scripts\python.exe -B test_uncertainty_validation.py
 ```
+
+## Agentic investigation workflow
+
+The application uses one local Gemma model through separate specialized roles.
+A Python supervisor coordinates the workflow rather than running independent
+models concurrently.
+
+```mermaid
+flowchart TD
+    A[Farmer input and photos] --> B[Supervisor]
+    B --> C[Observation Agent: vision model]
+    C --> D[Investigation Agent: SQLite RAG and text model]
+    D --> E[Validation Agent: rule checks and qualitative ranking]
+    E --> F{More information needed?}
+    F -->|Yes, up to 3 answers| G[Farmer follow-up or finalize]
+    G -->|Answer| D
+    G -->|Finalize| H[Unconfirmed report and SQLite case history]
+    F -->|No| H
+```
+
+- Observation Agent separates visually extracted symptoms from literal farmer
+  descriptions. Its results are reused for the same pending case's unchanged photos.
+- Investigation Agent searches the existing crop-specific knowledge base using
+  farmer and visual symptoms and generates competing hypotheses in a separate
+  model call. Source passages are attached by the backend.
+- Validation Agent checks crop consistency, categories, evidence reference
+  ranges and uncertainty, ranks qualitative evidence strength and flags issues.
+  It does not independently establish semantic support or diagnostic accuracy.
+- Supervisor controls the stages; the existing UI enforces the three-round follow-up limit.
+  The saved report includes an inspectable action trace, not hidden reasoning.
+
+The prototype requests agricultural expert review; it does not actually book or
+route an expert consultation. It does not prescribe treatment, confirm disease,
+or fetch live weather or soil data. Current RAG coverage and multilingual search
+are limited. The initial investigation uses two sequential local model requests;
+follow-up answers reuse visual observations and require one analysis request.
