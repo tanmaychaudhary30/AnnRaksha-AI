@@ -11,6 +11,7 @@ from pathlib import Path
 import tempfile
 
 from services.database import Database, DatabaseAccessError, DatabaseUnavailableError
+from services.review_access import reviewer_for
 
 ROLE = "annraksha_app"
 TABLES = ("farmers", "fields", "investigations", "investigation_images")
@@ -98,10 +99,11 @@ class _TransactionAdapter:
 class PostgresDatabase(Database):
     backend = "postgres"
 
-    def __init__(self, farmer_id: str, settings: PostgresSettings):
+    def __init__(self, farmer_id: str, settings: PostgresSettings, *, reviewer_email: str = ""):
         if not farmer_id or not isinstance(farmer_id, str):
             raise DatabaseAccessError("Authenticated farmer required.")
         self._farmer_id = farmer_id
+        self._reviewer_email = reviewer_email
         self._settings = settings.validate()
         self.connection = None
 
@@ -140,6 +142,8 @@ class PostgresDatabase(Database):
                     """).fetchone()
                 if not row or not row["role_ok"] or not row["rls_ok"]:
                     raise DatabaseUnavailableError("Restricted database schema is not ready.")
+                conn.execute("SELECT set_config('annraksha.reviewer_email', %s, true)",
+                             (self._reviewer_email,))
                 self.connection = _TransactionAdapter(conn)
                 try:
                     yield
@@ -150,5 +154,6 @@ class PostgresDatabase(Database):
 def open_database(user: dict) -> Database:
     """No silent downgrade, even if the selected backend is broken."""
     if database_backend() == "postgres":
-        return PostgresDatabase(str(user["id"]), PostgresSettings.from_environment())
+        return PostgresDatabase(str(user["id"]), PostgresSettings.from_environment(),
+                                reviewer_email=reviewer_for(user))
     return Database()

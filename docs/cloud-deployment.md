@@ -144,3 +144,7 @@ database migration is required. See [soil intelligence](soil-intelligence.md).
 See [persistent database setup](persistent-database.md). PostgreSQL is opt-in;
 no existing records are migrated, and configured database failures do not fall
 back to SQLite. Live provision, smoke and restart verification are required.
+
+## Expert review
+
+See [expert review setup](expert-review.md). Optional, restricted hosted workflow; apply additive migration before enabling it. No existing secrets are replaced or new external provider connected.

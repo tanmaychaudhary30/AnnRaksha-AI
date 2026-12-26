@@ -17,10 +17,10 @@ test scenarios. Custom Python workflows are permitted.
 | Supervisor/autonomy | `services/investigation.py`, `SupervisorPolicy` | Bounded conditional retrieval retry, question selection and review route; not open-ended planning |
 | Two tools | Multimodal inference, `services/rag.py` case retrieval and optional `tools/weather.py` regional context and `tools/soil.py` structured soil review | Actual baseline invocation; scenario tests simulate model and run bundled RAG |
 | RAG / operational data | Local PDF-derived corpus and cloud note profile | Cloud 14 notes, six crops; no expert verification or semantic search guarantee |
-| Memory/state | `services/database.py`, `views/new_investigation.py` | Case state, history and unchanged-image reuse; optional cloud PostgreSQL; live verification pending |
+| Memory/state | `services/database.py`, `views/new_investigation.py` | Case state, history and unchanged-image reuse; cloud PostgreSQL live smoke and deployed case retrieval passed; cold deep-link verification pending |
 | UI | Streamlit pages | Baseline dashboard and tomato report observed |
 | Validation | `tools/schemas.py`, category rules and ValidationAgent | Schema, crop, unconfirmed status, citation range, conservative ranking; hosted same-model claim review, not independent verification |
-| Human oversight | Expert-review flag, no treatment authorization, farmer-controlled finalization | Explicit not-reviewed warning; real expert assignment, submission and approval still pending |
+| Human oversight | Expert-review flag, no treatment authorization, farmer-controlled finalization | Explicit not-reviewed warning; consented role-scoped review request and human feedback workflow implemented; real expert participation/live UI verification pending |
 | Explainability | Report and persisted action trace | Evidence, observations, inputs and limitations; no private reasoning |
 | Five realistic scenarios | [Scenario checklist](test-scenarios.md), `tests/test_capstone_scenarios.py` | Six repeatable simulated workflow scenarios plus guard tests; real model scenario suite incomplete |
 | Repository / documentation | README, requirements, env example, Mermaid flow, cloud guide | Source and setup tracked; credentials and private corpus excluded |
@@ -39,14 +39,13 @@ bounded model request; unsupported or unreviewed claims are removed from support
 and retained in validation notes. The supervisor chooses one
 new proposed follow-up or returns the incomplete report for human review. The UI
 limits successful follow-up rounds to three and permits the farmer to finalize.
-The system saves the report, photos, references and action trace; it does not
-route to a real agronomist, prescribe treatment, or confirm a diagnosis.
+The system saves the report, photos, references and action trace; it can optionally share a consented snapshot with an approved human reviewer; no external agronomist routing, treatment prescription or confirmed diagnosis.
 
 ## PS11 capability gaps (tracked separately from software compliance)
 
-Soil and nutrient measurements: optional structured inputs covering the 12 Soil Health Card parameters, original units, source, date and reported ratings. Deterministic completeness and marker checks; no verified laboratory access, automatic deficiency thresholds or regional proxy substitution. Live deployment verification pending. Regional weather: optional Open-Meteo public-town lookup, modeled recent and forecast context persisted separately; simulated tests passed and live provider smoke passed on 25 Dec 2026; deployed case verification remains pending. No on-farm measurements or weather alerts. Expert handoff: not implemented. The hosted same-model review is not independent semantic verification, and
+Soil and nutrient measurements: optional structured inputs covering the 12 Soil Health Card parameters, original units, source, date and reported ratings. Deterministic completeness and marker checks; no verified laboratory access, automatic deficiency thresholds or regional proxy substitution. Live deployment verification pending. Regional weather: optional Open-Meteo public-town lookup, modeled recent and forecast context persisted separately; simulated tests passed and live provider smoke passed on 25 Dec 2026; deployed case verification remains pending. No on-farm measurements or weather alerts. Expert handoff: optional internal review queue with consent, persisted human feedback and withdrawal; migration, enrollment and live UI verification remain pending. The hosted same-model review is not independent semantic verification, and
 it does not check contradictions or uncited statements. Local inference keeps
-its rule-only validation. Persistent cloud storage via optional PostgreSQL is implemented; provisioning and live restart/isolation verification remain pending. English/Hindi voice input (hosted only) and local-device voice playback have been implemented for investigation intake and results; live verification remains pending. Do not claim unimplemented or unverified capabilities.
+its rule-only validation. Persistent cloud storage via optional PostgreSQL is implemented; live PostgreSQL smoke and deployed home-first case retrieval after restart passed; direct cold-start route verification pending. English/Hindi voice input (hosted only) and local-device voice playback have been implemented for investigation intake and results; live verification remains pending. Do not claim unimplemented or unverified capabilities.
 
 ## Baseline screenshots
 

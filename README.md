@@ -163,8 +163,12 @@ regression and live scenario verification before updating that deployment.
 ## Limitations and future work
 
 Prioritize live verification of regional weather and structured soil/nutrient context for
-PS11, live persistent cloud storage verification, actual agronomist review, improved multilingual
+PS11, live persistent cloud storage verification, live expert review by a qualified participant, improved multilingual
 search. English/Hindi voice assistance is available in the investigation workflow; see [voice assistance](docs/voice-assistance.md) for device/provider limits and consent requirements. The optional weather API provides regional model estimates, not field-level observations. Soil input supports the 12 Soil Health Card parameters with source provenance, original units and user-reported ratings; no external plot-level soil API is called. No pesticide/fertilizer prescription, confirmed diagnosis, or verified
 expert consultation is produced. Data.gov.in market-price features are outside
 the immediate PS11 scope. Free-tier inference and hosting availability can vary;
 use synthetic or non-sensitive sample data only in the hosted demo.
+
+## Expert review
+
+Optional hosted, consent-controlled human review workflow: [expert review setup](docs/expert-review.md). Original AI findings remain inconclusive. Reviewer enrollment and deployed two-account verification are required.

@@ -5,6 +5,7 @@ from components.report import render_investigation_report
 from components.voice import render_speech, report_readout, tr
 from services.crop_catalog import CROP_LABELS
 from services.database import Database
+from services.review_access import review_available
 
 
 def _render_latest_submission() -> None:
@@ -58,6 +59,14 @@ def _render_latest_submission() -> None:
             st.subheader(tr(language, "Listen to the investigation summary", "जाँच का सारांश सुनें"))
             render_speech(report_readout(report, language), language)
             render_investigation_report(report, language=language)
+            if review_available(database):
+                st.divider()
+                st.subheader(tr(language, "Human expert review", "मानव विशेषज्ञ समीक्षा"))
+                st.caption(tr(language, "Request a separate, consent-controlled review of this saved report. AI findings remain unconfirmed.",
+                              "इस सहेजी गई रिपोर्ट की सहमति-आधारित समीक्षा माँगें। AI निष्कर्ष अपुष्ट हैं।"))
+                if st.button(tr(language, "Open expert review", "विशेषज्ञ समीक्षा खोलें"), key=f"expert_{case['id']}"):
+                    st.session_state["selected_investigation_id"] = case["id"]
+                    st.switch_page("views/expert_review.py")
 
 
 def render() -> None:

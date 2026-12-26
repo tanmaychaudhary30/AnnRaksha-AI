@@ -67,7 +67,7 @@ class NavigationBootstrapTests(unittest.TestCase):
         routes = {call.args[0]: call.kwargs for call in self.ui.Page.call_args_list}
         self.assertEqual(routes["views/case_history.py"]["url_path"], "case_history")
         self.assertTrue(routes["views/dashboard.py"]["default"])
-        self.assertEqual(len(routes), 8)
+        self.assertEqual(len(routes), 9)
         for path in routes:
             self.assertTrue((ROOT / path).is_file())
 

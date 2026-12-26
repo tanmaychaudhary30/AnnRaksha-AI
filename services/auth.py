@@ -65,6 +65,7 @@ def get_current_user() -> dict[str, Any] | None:
         return {
             "id": str(user_id),
             "email": str(getattr(st.user, "email", "") or ""),
+            "email_verified": getattr(st.user, "email_verified", False) is True,
             "name": str(getattr(st.user, "name", "") or ""),
             "picture": getattr(st.user, "picture", None),
         }

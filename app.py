@@ -6,6 +6,7 @@ from components.style import apply_global_styles
 from services.auth import get_current_user, render_auth_gate, is_hosted_demo
 from services.database import DatabaseAccessError, DatabaseUnavailableError
 from services.postgres import open_database
+from services.review_access import review_available
 
 
 st.set_page_config(
@@ -68,6 +69,13 @@ health_passport = st.Page(
     icon=":material/monitor_heart:",
 )
 
+expert_review = st.Page(
+    "views/expert_review.py",
+    url_path="expert_review",
+    title="Expert Review",
+    icon=":material/fact_check:",
+)
+
 platform_pages = [
     dashboard,
     new_investigation,
@@ -79,7 +87,7 @@ platform_pages = [
     health_passport,
 ]
 
-navigation = st.navigation(platform_pages, position="hidden")
+navigation = st.navigation([*platform_pages, expert_review], position="hidden")
 
 current_user = get_current_user()
 if current_user is None:
@@ -107,6 +115,7 @@ except (sqlite3.Error, DatabaseAccessError, DatabaseUnavailableError):
     st.stop()
 st.session_state["farmer_id"] = farmer["id"]
 st.session_state["database"] = database
+st.session_state["auth_user"] = current_user
 
 if is_hosted_demo():
     storage_message = (
@@ -123,7 +132,7 @@ if is_hosted_demo():
         st.logout()
         st.stop()
 
-render_sidebar_navigation(platform_pages)
+render_sidebar_navigation([*platform_pages, expert_review] if review_available(database) else platform_pages)
 
 try:
     navigation.run()
