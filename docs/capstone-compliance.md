@@ -17,7 +17,7 @@ test scenarios. Custom Python workflows are permitted.
 | Supervisor/autonomy | `services/investigation.py`, `SupervisorPolicy` | Bounded conditional retrieval retry, question selection and review route; not open-ended planning |
 | Two tools | Multimodal inference, `services/rag.py` case retrieval and optional `tools/weather.py` regional context and `tools/soil.py` structured soil review | Actual baseline invocation; scenario tests simulate model and run bundled RAG |
 | RAG / operational data | Local PDF-derived corpus and cloud note profile | Cloud 14 notes, six crops; no expert verification or semantic search guarantee |
-| Memory/state | `services/database.py`, `pages/new_investigation.py` | Case state, history and unchanged-image reuse; optional cloud PostgreSQL; live verification pending |
+| Memory/state | `services/database.py`, `views/new_investigation.py` | Case state, history and unchanged-image reuse; optional cloud PostgreSQL; live verification pending |
 | UI | Streamlit pages | Baseline dashboard and tomato report observed |
 | Validation | `tools/schemas.py`, category rules and ValidationAgent | Schema, crop, unconfirmed status, citation range, conservative ranking; hosted same-model claim review, not independent verification |
 | Human oversight | Expert-review flag, no treatment authorization, farmer-controlled finalization | Explicit not-reviewed warning; real expert assignment, submission and approval still pending |

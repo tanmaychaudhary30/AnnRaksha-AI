@@ -64,7 +64,7 @@ class FollowUpLifecycleTests(unittest.TestCase):
         self.ui.text_area.return_value = ""
         self.model = MagicMock(return_value=self.report)
         self.raw_soil = {}
-        self.page = Path(__file__).resolve().parents[1] / "pages/new_investigation.py"
+        self.page = Path(__file__).resolve().parents[1] / "views/new_investigation.py"
 
     def render(self, *, action=None, answer="", unknown=False, rerun=False):
         self.ui.text_area.return_value = answer

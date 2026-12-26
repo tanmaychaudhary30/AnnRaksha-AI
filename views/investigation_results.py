@@ -20,7 +20,7 @@ def _render_latest_submission() -> None:
             unsafe_allow_html=True,
         )
         st.page_link(
-            "pages/new_investigation.py",
+            "views/new_investigation.py",
             label="Start a new investigation",
             icon=":material/add_circle:",
         )

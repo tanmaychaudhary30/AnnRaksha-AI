@@ -160,12 +160,12 @@ def _finish_pending(*, database: Database, farmer_id: str, pending: dict) -> Non
     st.info("This report is unconfirmed. Missing information and expert review "
             "requirements are preserved.")
     st.page_link(
-        "pages/investigation_results.py",
+        "views/investigation_results.py",
         label="View investigation report",
         icon=":material/analytics:",
     )
     st.page_link(
-        "pages/case_history.py",
+        "views/case_history.py",
         label="View case history",
         icon=":material/history:",
     )
@@ -296,7 +296,7 @@ def render() -> None:
     if not fields:
         st.info("Create a crop/field record before starting an investigation.")
         st.page_link(
-            "pages/fields.py",
+            "views/fields.py",
             label="Create crop/field record",
             icon=":material/agriculture:",
         )

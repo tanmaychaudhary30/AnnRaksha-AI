@@ -113,7 +113,7 @@ def render() -> None:
             )
             render_status_chip(model_label(), tone="success")
             st.page_link(
-                "pages/new_investigation.py",
+                "views/new_investigation.py",
                 label="Start new investigation",
                 icon=":material/add_circle:",
                 width="stretch",

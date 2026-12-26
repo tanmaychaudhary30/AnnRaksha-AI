@@ -18,6 +18,69 @@ st.set_page_config(
 apply_global_styles()
 render_sidebar_brand()
 
+# Register every route before auth can stop execution. No protected page is run yet.
+dashboard = st.Page(
+    "views/dashboard.py",
+    title="Dashboard",
+    icon=":material/home:",
+    default=True,
+)
+new_investigation = st.Page(
+    "views/new_investigation.py",
+    url_path="new_investigation",
+    title="New Investigation",
+    icon=":material/add_circle:",
+)
+investigation_results = st.Page(
+    "views/investigation_results.py",
+    url_path="investigation_results",
+    title="Investigation Results",
+    icon=":material/analytics:",
+)
+knowledge_base = st.Page(
+    "views/knowledge_base.py",
+    url_path="knowledge_base",
+    title="Knowledge Base",
+    icon=":material/library_books:",
+)
+case_history = st.Page(
+    "views/case_history.py",
+    url_path="case_history",
+    title="Case History",
+    icon=":material/history:",
+)
+profile = st.Page(
+    "views/profile.py",
+    url_path="profile",
+    title="Farmer Profile",
+    icon=":material/person:",
+)
+fields = st.Page(
+    "views/fields.py",
+    url_path="fields",
+    title="Crop & Field Records",
+    icon=":material/agriculture:",
+)
+health_passport = st.Page(
+    "views/health_passport.py",
+    url_path="health_passport",
+    title="Crop Health Passport",
+    icon=":material/monitor_heart:",
+)
+
+platform_pages = [
+    dashboard,
+    new_investigation,
+    investigation_results,
+    knowledge_base,
+    case_history,
+    profile,
+    fields,
+    health_passport,
+]
+
+navigation = st.navigation(platform_pages, position="hidden")
+
 current_user = get_current_user()
 if current_user is None:
     render_auth_gate()
@@ -60,64 +123,8 @@ if is_hosted_demo():
         st.logout()
         st.stop()
 
-dashboard = st.Page(
-    "pages/dashboard.py",
-    title="Dashboard",
-    icon=":material/home:",
-    default=True,
-)
-new_investigation = st.Page(
-    "pages/new_investigation.py",
-    title="New Investigation",
-    icon=":material/add_circle:",
-)
-investigation_results = st.Page(
-    "pages/investigation_results.py",
-    title="Investigation Results",
-    icon=":material/analytics:",
-)
-knowledge_base = st.Page(
-    "pages/knowledge_base.py",
-    title="Knowledge Base",
-    icon=":material/library_books:",
-)
-case_history = st.Page(
-    "pages/case_history.py",
-    title="Case History",
-    icon=":material/history:",
-)
-profile = st.Page(
-    "pages/profile.py",
-    title="Farmer Profile",
-    icon=":material/person:",
-)
-fields = st.Page(
-    "pages/fields.py",
-    title="Crop & Field Records",
-    icon=":material/agriculture:",
-)
-health_passport = st.Page(
-    "pages/health_passport.py",
-    title="Crop Health Passport",
-    icon=":material/monitor_heart:",
-)
-
-platform_pages = [
-    dashboard,
-    new_investigation,
-    investigation_results,
-    knowledge_base,
-    case_history,
-    profile,
-    fields,
-    health_passport,
-]
-
 render_sidebar_navigation(platform_pages)
 
-navigation = st.navigation(
-    platform_pages
-)
 try:
     navigation.run()
 except (sqlite3.Error, DatabaseAccessError, DatabaseUnavailableError):

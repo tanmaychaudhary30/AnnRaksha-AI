@@ -75,9 +75,9 @@ class StreamlitInvestigationTests(unittest.TestCase):
             image_records=[],
         )
 
-        at.switch_page("pages/new_investigation.py").run(timeout=20)
+        at.switch_page("views/new_investigation.py").run(timeout=20)
 
-        at.switch_page("pages/case_history.py").run(timeout=20)
+        at.switch_page("views/case_history.py").run(timeout=20)
         self.assertEqual(len(at.exception), 0)
         self.assertEqual(
             at.session_state["database"]
@@ -86,7 +86,7 @@ class StreamlitInvestigationTests(unittest.TestCase):
         )
 
         at.session_state["selected_investigation_id"] = investigation["id"]
-        at.switch_page("pages/investigation_results.py").run(timeout=20)
+        at.switch_page("views/investigation_results.py").run(timeout=20)
         self.assertEqual(len(at.exception), 0)
         self.assertTrue(
             any(

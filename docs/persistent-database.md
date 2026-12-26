@@ -108,3 +108,18 @@ provided. Changing the backend to SQLite is an explicit configuration change
 and will not display the PostgreSQL records. Do not use an admin credential in
 the deployed app. Review logs and data handling with an expert before any
 real-farmer deployment.
+
+### Cold-start routing regression
+
+On 26 Dec 2026 a live PostgreSQL smoke passed, then the deployed dashboard
+saved and displayed a tomato case. After a cloud reboot, hitting the saved
+`/case_history` URL activated legacy automatic `pages/` discovery and raised
+a missing-session-state error. This was a routing failure, not proof of lost
+data. The view files now live under `views/`; explicit navigation is registered
+before authentication, while page execution remains gated until the authenticated
+farmer and database have been initialized. Existing public route names are retained.
+
+Retest with a new session opened directly at `/case_history` after a cloud app
+reboot: unauthorized sessions must show sign-in, authorized sessions must load
+the authenticated case history with the same pre-reboot case and image. No
+database migration or secret change is needed for this routing fix.

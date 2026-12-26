@@ -14,7 +14,7 @@ def _empty_state() -> None:
         unsafe_allow_html=True,
     )
     st.page_link(
-        "pages/new_investigation.py",
+        "views/new_investigation.py",
         label="Create the first investigation",
         icon=":material/add_circle:",
     )
@@ -135,7 +135,7 @@ def render() -> None:
                 key=f"open-{case['id']}",
             ):
                 st.session_state["selected_investigation_id"] = case["id"]
-                st.switch_page("pages/investigation_results.py")
+                st.switch_page("views/investigation_results.py")
 
 
 render()

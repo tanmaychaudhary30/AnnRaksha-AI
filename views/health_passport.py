@@ -19,7 +19,7 @@ def render() -> None:
     if not fields:
         st.info("Create a crop/field record to start a health passport.")
         st.page_link(
-            "pages/fields.py",
+            "views/fields.py",
             label="Create crop/field record",
             icon=":material/agriculture:",
         )
