@@ -37,7 +37,7 @@ def _render_latest_submission() -> None:
         cases[0],
     )
 
-    with st.container(border=True):
+    with st.container(border=True, key="glass_panel_report"):
         st.subheader(case["id"])
         st.write(f"**Crop:** {CROP_LABELS[case['crop']]}")
         st.write(f"**Status:** {case['status']}")

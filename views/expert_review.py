@@ -64,8 +64,8 @@ def _farmer(service):
     rows = service.list_mine()
     if not rows:
         st.info("No review requests yet.")
-    for row in rows:
-        with st.container(border=True):
+    for index, row in enumerate(rows):
+        with st.container(border=True, key=f"glass_panel_review_{index}"):
             st.write(f"**{row['investigation_id']}** · {row['crop'].replace('_', ' ').title()}")
             st.caption(f"Request {row['id']} • Assigned to {row['reviewer_email']}")
             _status(row)

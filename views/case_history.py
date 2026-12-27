@@ -73,8 +73,8 @@ def render() -> None:
         st.info("No cases match the selected filters.")
         return
 
-    for case in filtered:
-        with st.container(border=True):
+    for index, case in enumerate(filtered):
+        with st.container(border=True, key=f"glass_panel_case_{index}"):
             left, right = st.columns([3, 1])
             with left:
                 st.subheader(case["id"])
@@ -96,7 +96,7 @@ def render() -> None:
         item for item in filtered if item["id"] == selected_id
     )
 
-    with st.container(border=True):
+    with st.container(border=True, key="glass_panel_case_detail"):
         st.subheader(f"Case {case['id']}")
         st.write(f"**Crop:** {CROP_LABELS[case['crop']]}")
         st.write(f"**Status:** {case['status']}")

@@ -78,7 +78,7 @@ def _render_recent_cases() -> None:
     columns = st.columns(2)
     for index, investigation in enumerate(investigations[:4]):
         with columns[index % 2]:
-            with st.container(border=True):
+            with st.container(border=True, key=f"glass_panel_recent_{index}"):
                 st.subheader(investigation["id"])
                 st.write(f"**Crop:** {CROP_LABELS[investigation['crop']]}")
                 st.write(f"**Status:** {investigation['status']}")
@@ -100,10 +100,10 @@ def render() -> None:
     _render_stats()
     left, right = st.columns([1.25, 1])
     with left:
-        with st.container(border=True):
+        with st.container(border=True, key="glass_panel_supported_crops"):
             _render_supported_crops()
     with right:
-        with st.container(border=True):
+        with st.container(border=True, key="glass_panel_model"):
             st.subheader("Investigation model")
             render_status_chip(model_label(), tone="success")
             st.caption("Image and text analysis with retrieved crop evidence. Results remain unconfirmed.")
@@ -112,7 +112,7 @@ def render() -> None:
                 icon=":material/library_books:", width="stretch",
             )
 
-    with st.container(border=True):
+    with st.container(border=True, key="glass_panel_recent_cases"):
         _render_recent_cases()
 
 

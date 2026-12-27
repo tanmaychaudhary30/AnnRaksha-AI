@@ -82,7 +82,7 @@ def render() -> None:
 
     st.subheader("Investigation timeline")
     for index, investigation in enumerate(investigations, start=1):
-        with st.container(border=True):
+        with st.container(border=True, key=f"glass_panel_timeline_{index}"):
             st.write(
                 f"**{index}. {investigation['created_at']}** "
                 f"— {investigation['status']}"

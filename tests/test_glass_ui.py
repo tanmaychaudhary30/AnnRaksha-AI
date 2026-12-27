@@ -54,6 +54,28 @@ class GlassUiTests(unittest.TestCase):
         self.assertIn("views/case_history.py", targets)
         self.assertIn("views/knowledge_base.py", targets)
 
+    def test_active_sidebar_uses_selected_page_without_replacing_native_links(self):
+        ui = MagicMock()
+        active, other = MagicMock(), MagicMock()
+        active.title, other.title = "Case History", "Dashboard"
+        with patch.dict(sys.modules, {"streamlit": ui}):
+            namespace = runpy.run_path(str(ROOT / "components/navigation.py"))
+            namespace["render_sidebar_navigation"]([other, active], active)
+        ui.sidebar.container.assert_called_once_with(key="annraksha_active_nav")
+        ui.sidebar.container.return_value.page_link.assert_called_once()
+        self.assertIs(ui.sidebar.container.return_value.page_link.call_args.args[0], active)
+        ui.sidebar.page_link.assert_called_once()
+        self.assertIs(ui.sidebar.page_link.call_args.args[0], other)
+
+    def test_live_glass_panel_hooks_exist_on_form_and_report(self):
+        css = (ROOT / "assets/glass.css").read_text(encoding="utf-8")
+        self.assertIn("st-key-glass_panel_", css)
+        self.assertIn("st-key-annraksha_active_nav", css)
+        for file, key in (("new_investigation.py", "glass_panel_crop_images"),
+                          ("investigation_results.py", "glass_panel_report"),
+                          ("case_history.py", "glass_panel_case_detail")):
+            self.assertIn(key, (ROOT / "views" / file).read_text(encoding="utf-8"))
+
     def test_styles_preserve_native_control_states(self):
         css = (ROOT / "assets/glass.css").read_text(encoding="utf-8")
         for token in ('[aria-selected="true"]', '[aria-current="page"]', ':disabled',

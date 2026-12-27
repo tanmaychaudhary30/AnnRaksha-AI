@@ -38,8 +38,8 @@ def _display_registry() -> None:
             "Source URL": row.get("source_url", ""),
         })
 
-    for row in display_rows:
-        with st.container(border=True):
+    for index, row in enumerate(display_rows):
+        with st.container(border=True, key=f"glass_panel_source_{index}"):
             top_left, top_right = st.columns([3, 1])
             with top_left:
                 st.subheader(row["Document title"])
@@ -67,7 +67,7 @@ def _display_coverage() -> None:
     columns = st.columns(2)
     for index, row in enumerate(coverage):
         with columns[index % 2]:
-            with st.container(border=True):
+            with st.container(border=True, key=f"glass_panel_coverage_{index}"):
                 crop = CROP_LABELS.get(
                     row.get("crop", ""),
                     row.get("crop", ""),

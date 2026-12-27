@@ -365,3 +365,80 @@ div[data-testid="stTextInput"] input { border-radius: 999px; }
   [data-testid="stSidebar"] { background: #e7efe7; }
   header[data-testid="stHeader"] { backdrop-filter: none; background: #edf2ed !important; }
 }
+
+/* Live-screen polish: keyed containers use Streamlit's documented st-key-*
+   class hook rather than relying on old framework-internal border test IDs. */
+.annraksha-hero {
+  padding: clamp(1.4rem, 3vw, 2.55rem);
+  margin-bottom: .8rem;
+}
+.annraksha-hero h1 {
+  font-size: clamp(2rem, 4.2vw, 3.2rem);
+  line-height: 1.1;
+  max-width: 100%;
+  margin: 0 0 .65rem;
+}
+.annraksha-hero p { margin-bottom: .65rem; }
+.annraksha-hero .hero-tagline { margin-top: .65rem; }
+
+/* The selected page is explicitly marked by the authenticated navigation
+   renderer; no change to route selection or page permissions. */
+.st-key-annraksha_active_nav [data-testid="stPageLink-NavLink"] {
+  background: var(--glass-active) !important;
+  border: 1px solid #75b38e !important;
+  color: #ffffff !important;
+  box-shadow: var(--glass-active-shadow) !important;
+}
+.st-key-annraksha_active_nav [data-testid="stPageLink-NavLink"] :is(p,span,svg) {
+  color: #ffffff !important;
+  opacity: 1;
+}
+.st-key-annraksha_active_nav [data-testid="stPageLink-NavLink"]:focus-visible {
+  outline: 3px solid var(--annraksha-focus) !important;
+  outline-offset: 3px;
+}
+
+/* Frosted native content surfaces. Keep position, widget state, evidence
+   content, and scrolling untouched. Values in the keys are static or indices. */
+[class*="st-key-glass_panel_"] {
+  background: linear-gradient(145deg,rgba(255,255,255,.83) 0%,rgba(245,251,246,.61) 48%,rgba(220,235,224,.65) 100%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  backdrop-filter: blur(18px) saturate(135%);
+  border: 1px solid rgba(255,255,255,.88) !important;
+  border-bottom-color: rgba(105,143,116,.52) !important;
+  border-right-color: rgba(127,161,136,.45) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--glass-shadow) !important;
+  padding: clamp(.85rem, 1.6vw, 1.3rem) !important;
+}
+/* Form's BaseWeb wrapper is the real visual boundary. Remove the duplicate
+   child outline while retaining validation and visible wrapper focus. */
+:is([data-testid="stTextInput"],[data-testid="stTextArea"]) :is([data-baseweb="input"],[data-baseweb="textarea"]) {
+  background: rgba(238,247,240,.79) !important;
+  border: 1px solid #a0b8a7 !important;
+  border-radius: 15px !important;
+  box-shadow: var(--glass-inset);
+}
+[data-testid="stTextInput"] [data-baseweb="input"] { border-radius: 999px !important; }
+:is([data-testid="stTextInput"],[data-testid="stTextArea"]) :is([data-baseweb="input"],[data-baseweb="textarea"]) :is(input,textarea) {
+  border: 0 !important; background: transparent !important; box-shadow: none !important;
+}
+:is([data-testid="stTextInput"],[data-testid="stTextArea"]) :is([data-baseweb="input"],[data-baseweb="textarea"]):focus-within {
+  border-color: var(--annraksha-focus) !important;
+  outline: 2px solid var(--annraksha-focus); outline-offset: 1px;
+}
+:is([data-testid="stTextInput"],[data-testid="stTextArea"]) :is([data-baseweb="input"],[data-baseweb="textarea"]):has([aria-invalid="true"]) {
+  border-color: #9d3f35 !important;
+}
+@media(max-width:768px) {
+  .annraksha-hero { padding:1.2rem; }
+  .annraksha-hero h1 { font-size:clamp(1.85rem,7vw,2.5rem); }
+  [class*="st-key-glass_panel_"] { padding:.85rem!important; border-radius:18px!important; }
+}
+@media(prefers-reduced-transparency:reduce) {
+  [class*="st-key-glass_panel_"] { background:#f2f7f2!important; backdrop-filter:none; -webkit-backdrop-filter:none; }
+}
+@media(forced-colors:active) {
+  .st-key-annraksha_active_nav [data-testid="stPageLink-NavLink"] { border:2px solid Highlight!important; }
+  [class*="st-key-glass_panel_"] { border:1px solid CanvasText!important; }
+}

@@ -323,7 +323,7 @@ def render() -> None:
         st.caption(tr(language, "Type your description or use your device's keyboard dictation. In-app transcription is only available with hosted Gemini.",
                       "अपना विवरण लिखें या डिवाइस की बोलकर लिखने की सुविधा का उपयोग करें। ऐप में रिकॉर्डिंग से लिखना केवल hosted Gemini पर उपलब्ध है।"))
     with st.form("new_investigation_form", clear_on_submit=False, enter_to_submit=False):
-        with st.container(border=True):
+        with st.container(border=True, key="glass_panel_crop_images"):
             st.subheader(tr(language, "1. Crop & Images", "1. फसल और तस्वीरें"))
             field = st.selectbox(
                 tr(language, "Crop / field", "फसल / खेत"),
@@ -343,7 +343,7 @@ def render() -> None:
             )
             st.caption("JPEG or PNG • multiple images supported • remove with ×")
 
-        with st.container(border=True):
+        with st.container(border=True, key="glass_panel_farmer_observations"):
             st.subheader(tr(language, "2. Farmer Observations", "2. किसान की जानकारी"))
             problem_description = st.text_area(
                 tr(language, "Farmer problem description", "फसल की समस्या का विवरण"),
@@ -376,7 +376,7 @@ def render() -> None:
                 ],
             )
 
-        with st.container(border=True):
+        with st.container(border=True, key="glass_panel_field_management"):
             st.subheader(tr(language, "3. Field Management", "3. खेत की देखभाल"))
             fertilizer_history = st.text_area(
                 tr(language, "Fertilizer history", "खाद का विवरण"),

@@ -55,8 +55,8 @@ def render() -> None:
         st.info("No crop/field records yet.")
         return
 
-    for field in fields:
-        with st.container(border=True):
+    for index, field in enumerate(fields):
+        with st.container(border=True, key=f"glass_panel_field_{index}"):
             st.subheader(field["name"])
             st.write(f"**Crop:** {CROP_LABELS[field['crop']]}")
             st.write(f"**Location:** {field['location'] or 'Not provided'}")

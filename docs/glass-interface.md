@@ -33,3 +33,11 @@ sidebar collapsing remains enabled; no fake mobile navigation is introduced.
    Verify readability without horizontal page scrolling and keyboard operation.
 6. Run the full regression suite. Keep restricted mode until separately completing
    the public beta acceptance and provider checks in public-beta.md.
+
+## Live-screen refinements
+
+After inspecting the deployed dashboard, case history and investigation results,
+the hero was shortened, active navigation marked via the actual selected Page,
+and bordered content given stable CSS container keys. The speech player uses
+matching button styles without JavaScript changes. These refinements do not
+change authorization, session initialization, report content, or data operations.

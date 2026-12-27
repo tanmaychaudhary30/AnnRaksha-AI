@@ -16,13 +16,16 @@ def render_sidebar_brand() -> None:
     )
 
 
-def render_sidebar_navigation(pages: list[st.Page]) -> None:
+def render_sidebar_navigation(pages: list[st.Page], current_page: st.Page) -> None:
     st.sidebar.markdown(
         '<div class="annraksha-kicker">Platform navigation</div>',
         unsafe_allow_html=True,
     )
     for page in pages:
-        st.sidebar.page_link(
+        # Streamlit's selected Page object is authoritative, not an assumed DOM attribute.
+        target = (st.sidebar.container(key="annraksha_active_nav")
+                  if page is current_page else st.sidebar)
+        target.page_link(
             page,
             label=page.title,
             icon=page.icon,

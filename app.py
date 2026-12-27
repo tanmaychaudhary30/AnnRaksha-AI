@@ -143,7 +143,10 @@ if is_hosted_demo():
         st.logout()
         st.stop()
 
-render_sidebar_navigation([*platform_pages, expert_review] if review_available(database) else platform_pages)
+render_sidebar_navigation(
+    [*platform_pages, expert_review] if review_available(database) else platform_pages,
+    navigation,
+)
 
 try:
     navigation.run()
