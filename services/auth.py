@@ -3,6 +3,7 @@ from typing import Any
 
 import streamlit as st
 
+from components.public_links import render_public_links
 from services.public_beta import access_mode, public_beta_enabled, valid_beta_environment
 
 
@@ -83,6 +84,7 @@ def render_auth_gate() -> dict[str, Any] | None:
         return user
 
     st.title("AnnRaksha AI")
+    render_public_links(st)
     if access_mode() not in {"restricted", "public_beta"} or (public_beta_enabled() and not valid_beta_environment()):
         st.error("Access configuration is invalid. Contact the app owner.")
         st.stop()
@@ -143,6 +145,6 @@ def render_auth_gate() -> dict[str, Any] | None:
         )
         st.stop()
 
-    if st.button("Sign in with Google", width="stretch"):
+    if st.button("Sign in with Google", type="primary", width="stretch"):
         st.login()
     st.stop()

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import streamlit as st
 
 
@@ -808,4 +810,5 @@ div[data-testid="stRadio"] input {
 
 
 def apply_global_styles() -> None:
-    st.markdown(GLOBAL_CSS, unsafe_allow_html=True)
+    glass_css = (Path(__file__).resolve().parents[1] / "assets" / "glass.css").read_text(encoding="utf-8")
+    st.markdown(GLOBAL_CSS + "\n<style>" + glass_css + "</style>", unsafe_allow_html=True)

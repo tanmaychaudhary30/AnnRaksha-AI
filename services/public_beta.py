@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import os
 from uuid import uuid4
 
+from components.public_links import render_public_links
 from services.database import DatabaseUnavailableError
 
 
@@ -97,6 +98,7 @@ def render_beta_gate(user, database):
         raise BetaPolicyError("Public beta support contact is not configured.")
     if st.session_state.get("beta_assent") != user["id"]:
         st.title("AnnRaksha AI — public beta")
+        render_public_links(st)
         st.write("Restricted-capacity professional capstone demonstration for adults in India. "
                  "This is not agricultural diagnosis or treatment advice.")
         st.write("Your Google account identity and sample case records are stored in PostgreSQL. "
