@@ -5,6 +5,15 @@ terms, confirm the public support mailbox is monitored and establish a secure
 manual process for requests before enabling beta. These are project-specific
 demo disclosures, not a legal compliance certification.
 
+## Deployment status (27 December 2026)
+
+The homepage and both policy pages were published and verified in the earlier
+deployment session. The OAuth audience was set External / In production; Google
+showed branding verification remained outstanding and sensitive/restricted scope
+verification was not required. Links are displayed in the app sign-in/assent
+interface. Instructions below are for a new deployment, not a need to republish
+or change the existing configuration.
+
 ## Publish only the public-site directory
 
 From the existing deployment branch, commit this patch, then verify that there

@@ -1,12 +1,14 @@
-# Independent cloud deployment — feasibility branch
+# Cloud deployment — configuration and release guide
 
-The existing local MVP remains the default (Ollama/Gemma 4 12B).
-This branch adds an opt-in Google-hosted Gemini client. The user deployed the
-prior baseline `980a8cb` as a restricted sample-only Streamlit Cloud demo and
-completed one tomato investigation. New revisions need live verification.
-No provider credentials, private corpus, or paid plan are committed.
+The deployed capstone uses Streamlit Community Cloud, Gemini 3.1 Flash Lite,
+bundled SQLite FTS5 notes, Google OIDC and Supabase PostgreSQL. The local default
+remains Ollama/Gemma and SQLite. Restricted is the safe default; capped public
+beta has been demonstrated with sample data on 27 Dec 2026. See the
+[final validation record](final-validation.md) for actual evidence and open gates.
+The configuration below describes prerequisites for a new isolated deployment,
+not instructions to repeat successful migrations.
 
-## Candidate architecture
+## Deployment architecture
 
 - Streamlit Community Cloud for the application, provided dependency installation
   and resource limits are verified. Its free service may sleep.
@@ -45,8 +47,9 @@ GEMINI_API_KEY = "replace privately"
 ```
 
 Use a new disposable demo database, not a copy of the local farmer database.
-The hosted-demo flag overrides the development login and restricts authenticated
-users to a server-side list of verified Google email addresses. The default SQLite database
+The hosted-demo flag overrides development login. Restricted mode uses a
+server-side list of verified Google email addresses; public beta is a separate
+opt-in policy with persistent admission and quotas (see public-beta.md). The template default SQLite database
 is not durable on a free ephemeral host; this is intentionally a restricted
 capstone demo, not production. Set the Google OAuth secrets in the same
 private configuration. See `.streamlit/cloud_secrets.toml.example`.
@@ -124,8 +127,8 @@ Open-Meteo geocoding and forecast calls use its public non-commercial endpoints
 for the capstone only. No added secret, credentials or paid subscription.
 Use public town/district sample locations; do not search private addresses.
 The selected town is not automatically inferred from farmer details. The
-weather snapshot is stored with the existing case report, subject to the
-same temporary database limitations. A failed weather request is explicitly
+weather snapshot is stored with the existing case report; it persists when
+PostgreSQL is configured. A failed weather request is explicitly
 recorded and case analysis continues. See [weather intelligence](weather-intelligence.md)
 for the live test, terms, source attribution and modeled-data limitations.
 
@@ -148,3 +151,5 @@ back to SQLite. Live provision, smoke and restart verification are required.
 ## Expert review
 
 See [expert review setup](expert-review.md). Optional, restricted hosted workflow; apply additive migration before enabling it. No existing secrets are replaced or new external provider connected.
+
+For the demonstrated PostgreSQL deployment and outstanding checks, see [final validation](final-validation.md).

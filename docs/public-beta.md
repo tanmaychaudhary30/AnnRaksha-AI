@@ -6,6 +6,17 @@ records are changed by the additive migration. Public beta is meant for adult
 professional capstone testers in India, not an unrestricted public agricultural
 advisory service, not a minor-facing service, and not for sensitive data.
 
+## Demonstrated status (27 December 2026)
+
+Migration passed, OAuth External/In production and one previously unapproved
+Gmail account completed assent, entered an empty dashboard, did not see reviewer
+workspace and saved a synthetic tomato report. Actual test caps were 10 accounts,
+6/user/day, 12/global/day, 4/global/minute and 30 total. Live quota denial,
+no-assent refusal, reverse isolation/re-login and restricted rollback were not
+confirmed; broader public rollout remains unvalidated. See
+[final validation](final-validation.md). Keep restricted access for capstone
+submission if outstanding controls cannot be verified.
+
 ## 1. Prepare while restricted
 
 Run the complete regression in the established environment (with local extraction

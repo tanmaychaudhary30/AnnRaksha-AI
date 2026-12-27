@@ -1,64 +1,103 @@
-# Capstone alignment — PS11
+# Capstone compliance audit — AnnRaksha AI (PS11)
 
-Project: AnnRaksha AI (अन्नरक्षा), Agriculture / Precision Agriculture.
-Reference: supplied *Agentic AI Capstone Project Guidelines* (sections 4, 6–8,
-11), *ProblemStatements-Capstone Project-AgenticAI* (PS11), and the project
-master handoff. These documents specify a functional individual MVP,
-three specialized roles, two tools, multi-step execution, relevant RAG/state,
-validation, human oversight where required, and at least five realistic
-test scenarios. Custom Python workflows are permitted.
+Audit date: 27 December 2026. Implementation baseline: `752f16c`, architecture
+commit `6c62214`. Sources: supplied *Agentic AI Capstone Project Guidelines*
+(sections 3–9, 11–13) and *ProblemStatements-Capstone Project-AgenticAI* (11).
+This is a project self-assessment based on source and reported test evidence,
+not institutional approval or independent certification.
 
-## Requirement / evidence map
+## Section 7 — minimum feature requirements
 
-| Requirement | Implementation | Verification / limitation |
-|---|---|---|
-| LLM | `tools/model_client.py` Gemma or Gemini | Both used in baseline investigations; new revision not live-tested |
-| Three specialized roles | `services/agents.py` observation, investigation, validation | Separate vision/text calls plus bounded hosted same-model review; local validation uses rules |
-| Supervisor/autonomy | `services/investigation.py`, `SupervisorPolicy` | Bounded conditional retrieval retry, question selection and review route; not open-ended planning |
-| Two tools | Multimodal inference, `services/rag.py` case retrieval and optional `tools/weather.py` regional context and `tools/soil.py` structured soil review | Actual baseline invocation; scenario tests simulate model and run bundled RAG |
-| RAG / operational data | Local PDF-derived corpus and cloud note profile | Cloud 14 notes, six crops; no expert verification or semantic search guarantee |
-| Memory/state | `services/database.py`, `views/new_investigation.py` | Case state, history and unchanged-image reuse; cloud PostgreSQL live smoke and deployed case retrieval passed; cold deep-link verification pending |
-| UI | Streamlit pages | Baseline dashboard and tomato report observed |
-| Validation | `tools/schemas.py`, category rules and ValidationAgent | Schema, crop, unconfirmed status, citation range, conservative ranking; hosted same-model claim review, not independent verification |
-| Human oversight | Expert-review flag, no treatment authorization, farmer-controlled finalization | Explicit not-reviewed warning; consented role-scoped review request and human feedback workflow implemented; two-account live demo verified; qualified agricultural review pending |
-| Explainability | Report and persisted action trace | Evidence, observations, inputs and limitations; no private reasoning |
-| Five realistic scenarios | [Scenario checklist](test-scenarios.md), `tests/test_capstone_scenarios.py` | Six repeatable simulated workflow scenarios plus guard tests; real model scenario suite incomplete |
-| Repository / documentation | README, requirements, env example, Mermaid flow, cloud guide | Source and setup tracked; credentials and private corpus excluded |
-| Working prototype | Expert review baseline `115896f`, 26 Dec 2026 | Hosted sample tomato reports, persistent retrieval and two-account demonstration review observed; re-test new revision before rollout |
+| Requirement | Implementation and evidence | Assessment |
+| --- | --- | --- |
+| At least 1 LLM | Gemini hosted; local Ollama/Gemma option; live hosted reports | Implemented; hosted demonstrated |
+| 3 specialized agent roles | Observation, Investigation, Validation with distinct contracts in `services/agents.py` | Implemented |
+| At least 2 tools | Actual model and SQLite retrieval; optional Open-Meteo, soil/data functions | Implemented |
+| At least 1 knowledge / operational source | Bundled 14 linked notes; profiles/fields/reports; local source registry | Implemented; agricultural coverage limited |
+| RAG where relevant | SQLite FTS5 with crop/uncertainty filtering; source passage attachment | Implemented; live UI reported retrieval |
+| Memory/state | Pending session and same-image reuse; persistent cases/history/passport | Implemented; reconnect and older case recovery observed |
+| Multi-step workflow | Conditional retrieval retry, context, analysis, validation, question or finalize | Implemented; full live follow-up answer loop not recorded |
+| UI | Streamlit app with nine role-dependent views and glass interface | Demonstrated |
+| Validation | Pydantic; category, crop, reference, uncertainty and qualitative strength rules; hosted cited-support check | Implemented; not independent accuracy proof |
+| Human-in-the-loop where high impact | No treatment authority; required expert review indicator; consented review assignment and separate feedback | Live demonstration; actual qualifications not independently verified |
+| Min. 5 test scenarios | Six realistic scenario groups plus guard tests in `tests/test_capstone_scenarios.py`; regression passed as reported | Scenario suite meets count; all-live coverage not established |
+| Architecture diagram | [System and workflow diagrams](system-architecture.md), SVG + editable DOT | Included |
+| GitHub repository | Deployment branch `feature/cloud-deployment`; commits and app demonstrated | Included; verify evaluator access |
+| README | [README](../README.md) covers requested headings, setup, tests and limitations | Included |
 
-## Actual workflow
+Custom Python is explicitly allowed by Section 3. No mandated framework,
+model provider, vector database or public authentication is specified.
 
-See the Mermaid architecture in [README](../README.md#agentic-investigation-workflow).
-The supervisor checks inputs, obtains or reuses image observations, invokes
-crop-specific retrieval, and performs at most one narrower search when needed.
-The Investigation Agent receives structured observations and eligible retrieved
-sources (not the original images). The Validation Agent applies rules, validates
-numbered references and ranks causes conservatively. Hosted inference also
-checks numbered supporting claims against their cited text in a separate,
-bounded model request; unsupported or unreviewed claims are removed from support
-and retained in validation notes. The supervisor chooses one
-new proposed follow-up or returns the incomplete report for human review. The UI
-limits successful follow-up rounds to three and permits the farmer to finalize.
-The system saves the report, photos, references and action trace; it can optionally share a consented snapshot with an approved human reviewer; no external agronomist routing, treatment prescription or confirmed diagnosis.
+## PS11 expected capabilities
 
-## PS11 capability gaps (tracked separately from software compliance)
+| Official capability | Implemented path | Verification / remaining gap |
+| --- | --- | --- |
+| Analyze crop descriptions and images | Observation Agent + structured intake | Live tomato symptom output displayed; no independently labeled visual evaluation |
+| Retrieve disease and pest information | Crop-specific SQLite FTS5 notes with source links | Live report indicated retrieval; tests check correct crop/source filtering |
+| Analyze soil and nutrient data | 12 manually supplied parameter fields, provenance, unit/rating checks and context | Implemented and automated; no live lab integration or full deployed soil case confirmed |
+| Evaluate weather conditions | Optional Open-Meteo public-town modeled recent/forecast context | Provider smoke reported passed; integrated deployed weather case pending |
+| Generate multiple hypotheses | Investigation Agent produces separate causes and evidence | Live beta report showed magnesium deficiency, bacterial wilt and whitefly hypotheses |
+| Rank possible causes | Qualitative strength and conservative ordering | Live three weak unconfirmed alternatives ordered; no probability calibration |
+| Recommend additional observations | Missing information and unanswered follow-up selection; max three successful rounds | UI offered finalize with remaining gaps; full live answers not recorded |
+| Escalate uncertain cases to agricultural experts | Required expert-review flag; consented internal assigned reviewer queue | Live two-account demonstration and RLS smoke passed; no verified agricultural professional or external dispatch |
 
-Soil and nutrient measurements: optional structured inputs covering the 12 Soil Health Card parameters, original units, source, date and reported ratings. Deterministic completeness and marker checks; no verified laboratory access, automatic deficiency thresholds or regional proxy substitution. Live deployment verification pending. Regional weather: optional Open-Meteo public-town lookup, modeled recent and forecast context persisted separately; simulated tests passed and live provider smoke passed on 25 Dec 2026; deployed case verification remains pending. No on-farm measurements or weather alerts. Expert handoff: optional internal review queue with consent, persisted human feedback and withdrawal; migration, enrollment, live smoke and two-account demonstration passed on 26 Dec 2026; qualifications and scientific feedback not independently verified. The hosted same-model review is not independent semantic verification, and
-it does not check contradictions or uncited statements. Local inference keeps
-its rule-only validation. Persistent cloud storage via optional PostgreSQL is implemented; live PostgreSQL smoke and deployed home-first case retrieval after restart passed; direct cold-start route verification pending. English/Hindi voice input (hosted only) and local-device voice playback have been implemented for investigation intake and results; live verification remains pending. Do not claim unimplemented or unverified capabilities.
+The PS11 suggested six role names are not mandatory individual services. Disease,
+pest and nutrient comparison is consolidated in the Investigation Agent;
+environmental/soil tools provide context and human escalation is a separate
+permissioned workflow. This covers the functionality without fabricating agents.
 
-## Baseline screenshots
+## Sections 4 and 9 — meaningful agent behavior and industry fit
 
-The following sample-only user-supplied images show the **previous** deployed
-baseline, not results of the current changes.
+- **Bounded autonomy:** input/state-driven selection, model-generated hypotheses,
+  crop-filtered retrieval, one conditional narrower visual-only retrieval attempt,
+  validation and unanswered-question selection. User controls follow-up and final
+  saving. Not a self-directed planner or unattended farming intervention system.
+- **Industry decision:** help determine what evidence is missing before choosing
+  next observations, testing or qualified review; not determine chemical treatment.
+- **Explainability:** qualitative strength labels, source passages, supporting and
+  contradicting evidence, validation notes and action trace. No hidden reasoning
+  exposure. All findings remain unconfirmed.
+- **Impact:** intended improvement to evidence organization, accessibility and
+  decision quality; no measured benefit/accuracy claimed. Available indicators
+  include counts of hypotheses, retrieved passages, workflow steps, test outcomes
+  and case status. No crop-loss, time-savings or field accuracy benchmark.
 
-![Unconfirmed competing causes](screenshots/cloud-baseline-hypotheses.webp)
+## Section 8 — deliverables
 
-![Uncertainty, follow-up and retrieved source](screenshots/cloud-baseline-evidence.webp)
+| Deliverable | Repository evidence |
+| --- | --- |
+| Source code | `app.py`, `views/`, `services/`, `tools/`, `database/`, `scripts/` |
+| GitHub | Deployment branch (do not submit an older unrelated main branch) |
+| README / requirements / env template | [README](../README.md), [requirements](../requirements.txt), [.env.example](../.env.example) |
+| Setup instructions | Local bundled-profile setup and cloud guide |
+| Screenshots | [Baseline hypotheses](screenshots/cloud-baseline-hypotheses.webp) and [baseline evidence](screenshots/cloud-baseline-evidence.webp); current screenshots supplied separately by developer if required |
+| Architecture | [Rendered diagrams](system-architecture.md) |
+| Working application | [Hosted capstone](https://annraksha-ai.streamlit.app/) (operator controls access) |
+| Test cases | [Scenario protocol](test-scenarios.md) and automated checks |
+| Release and known limits | [Final validation](final-validation.md) |
 
-The earlier missing-confirmation contradiction is visible in the first image;
-the new guard addresses explicit phrases but requires live retesting.
+## Section 11 — Responsible AI
 
-## 27 December release hardening
+| Area | Controls | Remaining limits |
+| --- | --- | --- |
+| Privacy / consent | Sample-only warnings; Google identity and report storage disclosed; explicit voice / review consent | Identity stored; provider may use free-tier content; manual deletion request handling, not automatic |
+| Security | Verified Google identity for hosted use, app policy, reviewer allowlist, scoped restricted DB role and RLS; secrets ignored | No penetration test, independent age/geolocation verification, comprehensive abuse controls or tested restore |
+| Bias / coverage | Six crop support label and uneven evidence warning; no categorical accuracy | No representative regional/demographic or multilingual evaluation |
+| Hallucination | Crop filtering, reference checks, conservative labels, same-model review on numbered supporting claims | Other claims and contradictions not fully semantically checked; missing-not-reported issue visible |
+| Human oversight | No autonomous diagnosis/prescription; human report separately stored | Not verified qualified expert review; voluntary internal assignment, no external booking |
+| Reliability | Error handling, bounded retries/follow-ups, idempotent save, quota ledger; no silent DB fallback | Free provider availability and quota, unfinished sessions lost, no SLA, live quota-denial unverified |
 
-Public beta access is optional and disabled by default. See [public beta](public-beta.md) for prerequisites and limitations. New release is not yet live-verified. No prior validation result establishes agricultural accuracy.
+## Assessment and exclusions
+
+The source implements the minimum software features and all eight PS11
+capabilities at prototype scope. The user reported 226 automated tests passing
+on the last implementation revision; six scenarios do not establish a validated
+agricultural model. The current release supports a working capstone demo, not
+unrestricted production readiness. Actual instructor review, submission access,
+five independent live agronomic scenarios, verified expert feedback, complete
+security/load/backup testing and full live weather/soil/voice validation remain
+distinct from satisfying prototype feature requirements.
+
+The four-day/16-hour plan defines expected deliverables, not verified time logs.
+No hours claimed or reconstructed. Healthcare-specific Section 10 does not apply
+to this agriculture project. Recommended repository structure can be customized.
