@@ -1,0 +1,41 @@
+digraph Architecture {
+ graph [rankdir=TB, bgcolor="#F1F7F2", pad=.3, nodesep=.36, ranksep=.55, fontname="DejaVu Sans", labelloc=t, labeljust=l, label=<<FONT POINT-SIZE="29" COLOR="#153F33"><B>AnnRaksha AI | System architecture</B></FONT><BR/><FONT POINT-SIZE="14" COLOR="#486258">PS11 · Hosted sample-only capstone · implementation snapshot 752f16c</FONT>>];
+ node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=13, margin=".20,.13", color="#9AB8AA", fillcolor="#FFFFFF", fontcolor="#173C30", penwidth=1.4];
+ edge [fontname="DejaVu Sans", fontsize=10, color="#588071", fontcolor="#36584B", arrowsize=.75, penwidth=1.6];
+ farmer [label="Farmer / beta tester\nSynthetic case inputs"];
+ expert [label="Approved reviewer\nAssigned human feedback"];
+ site [label="Public information site\nGitHub Pages · policies",fillcolor="#EAF0F5",color="#9EABB9"];
+ {rank=same; farmer; expert; site; google;}
+ subgraph cluster_app {
+  label=<<B>Streamlit Cloud · trusted server</B>>; labeljust=l; style="rounded,filled"; color="#9AB8AA"; fillcolor="#E3F0E7"; fontname="DejaVu Sans"; fontsize=16; fontcolor="#153F33";
+  gate [label="Google OIDC sign-in + app access gate\nRestricted allowlist or beta assent / admission\nVerified identity · reviewer allowlist",fillcolor="#D4E9DB"];
+  ui [label="Streamlit views + session initialization\nDashboard · profile · fields · investigation · history\nKnowledge base · health passport · expert review",fillcolor="#FFFFFF"];
+  orchestration [label="Python investigation supervisor\nObservation → retrieval → investigation → validation\nBounded follow-up · action trace",fillcolor="#205C46",fontcolor="white",color="#205C46"];
+  reviews [label="Consent-based review service\nSnapshot · assignment · status · separate feedback"];
+  store [label="Case / farmer / field services\nCompleted report, photos and history"];
+  rag [label="Local SQLite FTS5 RAG\n14 bundled source-linked notes · 6 crops"];
+  soil [label="Soil context tool\n12 manually supplied parameters"];
+  guarded [label="External request guard (beta)\nModel, voice, weather, town lookup\nRolling / lifetime caps · one active lease",fillcolor="#D4E9DB"];
+  gate -> ui [label="authorized session"];
+  ui -> orchestration [dir=both,label="intake / report"];
+  ui -> reviews [label="review request / feedback"];
+  ui -> store [label="save / read"];
+  orchestration -> rag [dir=both,label="eligible passages"];
+  orchestration -> soil [dir=both,label="manual context"];
+  orchestration -> guarded [label="model / weather requests"];
+  {rank=same; orchestration; reviews; store;}
+  {rank=same; rag; soil; guarded;}
+ }
+ google [label="Google identity provider\nOpenID · email · profile",fillcolor="#EAF0F5",color="#9EABB9"];
+ gemini [label="Gemini API\n3.1 Flash Lite · vision / text / audio\nSame-model cited-claim review",fillcolor="#EAF0F5",color="#9EABB9"];
+ weather [label="Open-Meteo\nPublic-town geocoding + regional\nrecent weather / forecast",fillcolor="#EAF0F5",color="#9EABB9"];
+ db [shape=cylinder, label="Supabase PostgreSQL\nAccount-scoped RLS · restricted app role\nProfiles / fields / cases / photos\nReview snapshots / beta ledgers",fillcolor="#CFE5D7"];
+ farmer -> gate; expert -> gate; site -> gate [label="app link",style=dashed]; gate -> google [dir=both,label="OIDC",constraint=false];
+ store -> db [dir=both,label="owner-scoped data"];
+ reviews -> db [dir=both,label="review-scoped data"];
+ gate -> db [dir=both,label="admission",constraint=false];
+ guarded -> db [dir=both,label="quota reservation"];
+ guarded -> gemini [dir=both,label="sample content"];
+ guarded -> weather [dir=both,label="public town"];
+ {rank=same; db; gemini; weather;}
+}

@@ -18,7 +18,8 @@ crop-specific agricultural materials, using the local PDF-derived corpus or
 14 source-linked cloud demo notes. The cloud notes are limited and not
 expert-reviewed.
 
-- [Capstone compliance and architecture](docs/capstone-compliance.md)
+- [System architecture and agentic workflow diagrams](docs/system-architecture.md)
+- [Capstone compliance](docs/capstone-compliance.md)
 - [Scenario tests and manual evaluation checklist](docs/test-scenarios.md)
 - [Cloud deployment and configuration](docs/cloud-deployment.md)
 - [Cloud baseline evidence](docs/screenshots/cloud-baseline-evidence.webp)

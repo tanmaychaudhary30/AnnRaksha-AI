@@ -1,0 +1,27 @@
+digraph Workflow {
+ graph [rankdir=TB, bgcolor="#F1F7F2", pad=.3, nodesep=.44, ranksep=.39, fontname="DejaVu Sans", labelloc=t, labeljust=l, label=<<FONT POINT-SIZE="26" COLOR="#153F33"><B>AnnRaksha AI | Agentic investigation workflow</B></FONT><BR/><FONT POINT-SIZE="14" COLOR="#486258">Bounded Python supervisor · three specialized roles · no confirmed diagnosis</FONT>>];
+ node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=12, margin=".18,.11", color="#91AFA0", fillcolor="white", fontcolor="#173C30",penwidth=1.4];
+ edge [fontname="DejaVu Sans", fontsize=10, color="#588071",fontcolor="#36584B", arrowsize=.75,penwidth=1.5];
+ input [label="Authenticated intake\nCrop / photos / description / field inputs\nOptional weather, soil and English/Hindi transcription"];
+ check [label="Supervisor · validate inputs\nRequire description and crop image",fillcolor="#205C46",fontcolor="white",color="#205C46"];
+ obs [label="Observation Agent\nExtract visual symptoms + image quality\nReuse unchanged-image observations on follow-up",fillcolor="#D6EBDD"];
+ rag [label="Investigation Agent · retrieval tool\nCrop-filtered SQLite FTS5 · numbered source passages\nAt most one narrower visual-only retry on empty result"];
+ context [label="Optional context tools\nRegional weather (reuse snapshot when eligible)\nManual soil completeness / units / reported ratings"];
+ analysis [label="Investigation Agent · text inference\nCompare possible disease, pest and nutrient causes\nSupporting / contradicting evidence + missing information",fillcolor="#D6EBDD"];
+ val [label="Validation Agent\nSchema, crop, category, citation-range and uncertainty rules\nQualitative ranking · hosted same-model claim review if eligible",fillcolor="#D6EBDD"];
+ next [shape=diamond,label="Supervisor\nNew question available\nand rounds remain?",fillcolor="#FFF3DB",color="#C5A56A"];
+ human [label="Farmer answers or finalizes\nAt most 3 successful follow-up rounds"];
+ report [label="Finalized unconfirmed report\nObservations, ranked causes, evidence, gaps, action trace\nNo treatment recommendation · expert review required",fillcolor="#205C46",fontcolor="white",color="#205C46"];
+ persist [label="Persistent case store\nReport + images + references · history / health passport"];
+ review [label="Optional consented human handoff\nAssigned approved reviewer → separate immutable feedback\nNo external booking / credential verification"];
+ failure [label="Blocking errors at any stage\nShow error; preserve input where possible\nNo fabricated successful report",fillcolor="#F6E9E2",color="#C59B87"];
+ input -> check -> obs -> rag -> context -> analysis -> val -> next;
+ next -> human [label="yes",constraint=false];
+ human:e -> check:e [label="answer (same case)",constraint=false,color="#317959",penwidth=2];
+ next -> report [label="no / limit"];
+ human -> report [label="finalize now"];
+ report -> persist -> review;
+ check -> failure [style=dashed,label="if blocked",constraint=false];
+ {rank=same; check; failure;}
+ {rank=same; next; human;}
+}
