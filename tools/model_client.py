@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 import logging
 import math
 import os
@@ -205,6 +206,7 @@ class GeminiClient:
         model: str | None = None,
         timeout_seconds: float | None = None,
         post_fn: Callable[..., Any] | None = None,
+        request_guard: Callable[..., Any] | None = None,
     ) -> None:
         import re
 
@@ -216,6 +218,7 @@ class GeminiClient:
             raise ModelConfigurationError("Hosted inference requires a server-side GEMINI_API_KEY.")
         self.timeout_seconds = _resolve_timeout(timeout_seconds)
         self._post_fn = post_fn or httpx.post
+        self._request_guard = request_guard
         self.last_metrics: dict[str, Any] | None = None
 
     def generate_structured(
@@ -230,6 +233,9 @@ class GeminiClient:
         self.last_metrics = None
         if options:
             raise ModelConfigurationError("Local Ollama options are not supported by the hosted client.")
+        if self._request_guard is not None and (len(prompt) > 40000 or len(images or ()) > 3
+                or sum(len(image) for image in images or ()) > 2 * 1024 * 1024):
+            raise ModelConfigurationError("Public beta accepts up to three sample photos totaling 2 MiB and bounded text.")
         parts: list[dict[str, Any]] = [{"text": prompt}]
         # Keep inline request size below the provider's request limit, accounting
         # for base64 expansion. Reject rather than silently dropping images.
@@ -259,12 +265,13 @@ class GeminiClient:
         }
         started = time.perf_counter()
         try:
-            response = self._post_fn(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent",
-                headers={"x-goog-api-key": self._api_key},
-                json=request,
-                timeout=self.timeout_seconds,
-            )
+            with self._request_guard() if self._request_guard else nullcontext():
+                response = self._post_fn(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent",
+                    headers={"x-goog-api-key": self._api_key},
+                    json=request,
+                    timeout=self.timeout_seconds,
+                )
         except httpx.ConnectTimeout:
             raise ModelConnectionError("Could not connect to Google-hosted inference.") from None
         except (httpx.TimeoutException, TimeoutError):
@@ -306,6 +313,12 @@ class GeminiClient:
 
 def create_model_client() -> GemmaClient | GeminiClient:
     backend = model_backend()
+    from services.public_beta import access_mode, public_beta_enabled
+    if access_mode() not in {"restricted", "public_beta"}:
+        raise ModelConfigurationError("Invalid access mode.")
+    if public_beta_enabled():
+        from services.beta_model_guard import create_beta_client
+        return create_beta_client()
     if backend == "ollama":
         return GemmaClient()
     if backend == "gemini":

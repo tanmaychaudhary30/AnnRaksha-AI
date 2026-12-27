@@ -7,6 +7,7 @@ from services.auth import get_current_user, render_auth_gate, is_hosted_demo
 from services.database import DatabaseAccessError, DatabaseUnavailableError
 from services.postgres import open_database
 from services.review_access import review_available
+from services.public_beta import public_beta_enabled, render_beta_gate, BetaPolicyError
 
 
 st.set_page_config(
@@ -104,7 +105,17 @@ if st.session_state.get("farmer_id") not in (None, current_user["id"]):
 database = None
 try:
     database = open_database(current_user)
+    if public_beta_enabled():
+        render_beta_gate(current_user, database)
     farmer = database.ensure_farmer(current_user)
+except BetaPolicyError as error:
+    if database is not None:
+        database.close()
+    st.error(str(error))
+    if st.button("Sign out", key="beta_denied_logout"):
+        st.session_state.clear()
+        st.logout()
+    st.stop()
 except (sqlite3.Error, DatabaseAccessError, DatabaseUnavailableError):
     if database is not None:
         database.close()
@@ -123,7 +134,7 @@ if is_hosted_demo():
         if database.backend == "postgres" else
         "Case history may be lost on a hosting restart."
     )
-    st.info("Capstone cloud demo • use non-sensitive sample data only. " + storage_message
+    st.info(("Public beta" if public_beta_enabled() else "Capstone cloud demo") + " • use non-sensitive sample data only. " + storage_message
             + " Agricultural evidence is limited and requires expert review.")
     st.sidebar.caption("Storage: " + ("Cloud PostgreSQL" if database.backend == "postgres" else "Temporary SQLite"))
     if st.sidebar.button("Sign out", key="annraksha_signout"):

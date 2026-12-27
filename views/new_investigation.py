@@ -419,6 +419,10 @@ def render() -> None:
     if camera_image is not None:
         preview_images.append(camera_image)
     preview_images.extend(uploaded_images or [])
+    from services.public_beta import public_beta_enabled
+    if public_beta_enabled() and (len(preview_images) > 3 or sum(item.size for item in preview_images) > 2 * 1024 * 1024):
+        st.warning("Public beta accepts at most three sample photos totaling 2 MiB.")
+        return
     _render_image_previews(preview_images)
 
     if preview_images:
@@ -447,6 +451,8 @@ def render() -> None:
             image_bytes = prepare_uploaded_images(selected_uploads)
             if database.backend == "postgres" and sum(map(len, image_bytes)) > 10 * 1024 * 1024:
                 raise InvestigationInputError("Cloud cases support up to 10 MiB total image data. Use smaller sample photos.")
+            if public_beta_enabled() and (len(image_bytes) > 3 or sum(map(len, image_bytes)) > 2 * 1024 * 1024):
+                raise InvestigationInputError("Public beta accepts at most three sample photos totaling 2 MiB.")
             soil = parse_soil_input(raw_soil)
             investigation = _input_from_state(
                 crop=field["crop"],

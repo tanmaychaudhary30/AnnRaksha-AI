@@ -23,12 +23,16 @@ expert-reviewed.
 - [Cloud deployment and configuration](docs/cloud-deployment.md)
 - [Cloud baseline evidence](docs/screenshots/cloud-baseline-evidence.webp)
 
-The restricted sample-only cloud baseline at commit `980a8cb` completed a
-tomato investigation on 25 December 2026 (user-supplied runtime evidence).
-This is not verification of the changes in this revision. Cloud data may be
-lost when hosting restarts if using the default temporary SQLite backend.
-An optional persistent PostgreSQL backend is implemented; live setup and verification
-are required. See [persistent database](docs/persistent-database.md).
+## Demonstration baseline
+
+[Open AnnRaksha AI](https://annraksha-ai.streamlit.app/) (restricted access by default).
+The deployed expert-review baseline at commit `115896f` was demonstrated on
+26 December 2026: Google authentication, persistent PostgreSQL case history,
+consented farmer-to-reviewer handoff and separate human demonstration feedback.
+This is not independent agricultural validation. Unfinished investigations
+remain session-bound. An opt-in, sample-only public beta policy is prepared
+in the current revision, but must remain off until migration, OAuth and security
+checks pass. See [public beta release procedure](docs/public-beta.md).
 
 ## Local development
 
@@ -109,16 +113,20 @@ flowchart TD
     B --> C[Observation Agent: vision model]
     C --> R[Crop-specific SQLite RAG]
     R --> Q{Eligible passages found?}
-    Q -->|Yes| D[Investigation Agent: text model]
+    Q -->|Yes| W[Optional weather and soil context]
+    W --> D[Investigation Agent: text model]
     Q -->|No, visible symptoms available| S[Supervisor: one narrower retrieval attempt]
-    S --> D
-    Q -->|No visual evidence| D
+    S --> W
+    Q -->|No visual evidence| W
     D --> E[Validation Agent: rules and hosted source review]
     E --> F{More information needed?}
     F -->|Yes, up to 3 answers| G[Farmer follow-up or finalize]
     G -->|Answer| B
-    G -->|Finalize| H[Unconfirmed report and SQLite case history]
+    G -->|Finalize| H[Unconfirmed report and persistent case history]
     F -->|No| H
+    H --> P[SQLite locally or PostgreSQL in cloud]
+    P --> J[Optional consented review request]
+    J --> K[Approved reviewer: separate feedback]
 ```
 
 - Observation Agent separates visually extracted symptoms from literal farmer
@@ -141,8 +149,7 @@ flowchart TD
   tries one narrower visual-only search on empty eligible retrieval. The saved
   report includes an inspectable action trace, not hidden reasoning.
 
-The prototype requests agricultural expert review; it does not actually book or
-route an expert consultation. It does not prescribe treatment, confirm disease,
+The prototype supports consented internal reviewer assignment and separate human feedback; it does not book external agricultural consultations or verify professional qualifications. It does not prescribe treatment, confirm disease,
 or fetch plot-level laboratory soil data; optional [regional weather](docs/weather-intelligence.md) and [structured soil context](docs/soil-intelligence.md) are incorporated when supplied. Current RAG coverage and multilingual search
 are limited. The initial investigation uses two sequential local model requests;
 follow-up answers reuse visual observations and require one analysis request.
@@ -156,14 +163,12 @@ report rather than requiring another request.
 Local Ollama remains the default. An opt-in Google-hosted model client is
 available for sample-only demonstrations; it requires separate credentials and
 account-specific live verification. See [cloud deployment prerequisites](docs/cloud-deployment.md).
-The prior baseline was deployed as a restricted sample-only cloud demo. Access
-requires approval; persistent cloud storage is optional and must be configured. The new revision requires
-regression and live scenario verification before updating that deployment.
+The deployed baseline uses restricted Google access and persistent PostgreSQL. Public beta is optional; the new revision requires regression, quota migration, OAuth and live scenario verification before opening access.
 
 ## Limitations and future work
 
 Prioritize live verification of regional weather and structured soil/nutrient context for
-PS11, live persistent cloud storage verification, live expert review by a qualified participant, improved multilingual
+PS11, additional storage resilience evaluation, live expert review by a qualified participant, improved multilingual
 search. English/Hindi voice assistance is available in the investigation workflow; see [voice assistance](docs/voice-assistance.md) for device/provider limits and consent requirements. The optional weather API provides regional model estimates, not field-level observations. Soil input supports the 12 Soil Health Card parameters with source provenance, original units and user-reported ratings; no external plot-level soil API is called. No pesticide/fertilizer prescription, confirmed diagnosis, or verified
 expert consultation is produced. Data.gov.in market-price features are outside
 the immediate PS11 scope. Free-tier inference and hosting availability can vary;
@@ -171,4 +176,4 @@ use synthetic or non-sensitive sample data only in the hosted demo.
 
 ## Expert review
 
-Optional hosted, consent-controlled human review workflow: [expert review setup](docs/expert-review.md). Original AI findings remain inconclusive. Reviewer enrollment and deployed two-account verification are required.
+Optional hosted, consent-controlled human review workflow: [expert review setup](docs/expert-review.md). Original AI findings remain inconclusive. Reviewer enrollment remains administrator-controlled. Deployed two-account demonstration passed on 26 December; professional qualifications and agricultural findings were not independently verified.

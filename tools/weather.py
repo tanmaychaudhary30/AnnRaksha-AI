@@ -99,8 +99,18 @@ class WeatherClient:
         self._clock = clock or (lambda: datetime.now(timezone.utc))
 
     def _request(self, url: str, params: dict) -> dict:
+        from services.public_beta import public_beta_enabled
         try:
-            response = self._get(url, params=params, timeout=8.0, follow_redirects=False)
+            if public_beta_enabled():
+                from services.beta_model_guard import session_request_guard
+                from tools.model_client import ModelClientError
+                try:
+                    with session_request_guard()():
+                        response = self._get(url, params=params, timeout=8.0, follow_redirects=False)
+                except ModelClientError:
+                    raise WeatherError("Public beta external request capacity unavailable.") from None
+            else:
+                response = self._get(url, params=params, timeout=8.0, follow_redirects=False)
             response.raise_for_status()
             payload = response.json()
             if not isinstance(payload, dict) or payload.get("error"):

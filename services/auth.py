@@ -3,6 +3,8 @@ from typing import Any
 
 import streamlit as st
 
+from services.public_beta import access_mode, public_beta_enabled, valid_beta_environment
+
 
 def is_hosted_demo() -> bool:
     return os.getenv("ANNRAKSHA_HOSTED_DEMO", "").strip().lower() in {"1", "true", "yes"}
@@ -13,7 +15,7 @@ def _allowed_emails() -> set[str]:
 
 
 def is_development_mode() -> bool:
-    if is_hosted_demo():
+    if is_hosted_demo() or access_mode() != "restricted":
         return False
     return os.getenv("ANNRAKSHA_DEV_MODE", "").lower() in {
         "1",
@@ -41,6 +43,8 @@ def _oauth_configured() -> bool:
 
 
 def get_current_user() -> dict[str, Any] | None:
+    if access_mode() not in {"restricted", "public_beta"} or (public_beta_enabled() and not valid_beta_environment()):
+        return None
     if is_development_mode():
         user = st.session_state.get("dev_user")
         if isinstance(user, dict):
@@ -51,7 +55,8 @@ def get_current_user() -> dict[str, Any] | None:
         if is_hosted_demo():
             email = str(getattr(st.user, "email", "") or "").strip().lower()
             verified = getattr(st.user, "email_verified", False)
-            if (verified is not True or email not in _allowed_emails()):
+            if (verified is not True or not email or
+                    (not public_beta_enabled() and email not in _allowed_emails())):
                 return None
         if is_hosted_demo() and not getattr(st.user, "sub", None):
             return None
@@ -78,7 +83,19 @@ def render_auth_gate() -> dict[str, Any] | None:
         return user
 
     st.title("AnnRaksha AI")
-    if is_hosted_demo():
+    if access_mode() not in {"restricted", "public_beta"} or (public_beta_enabled() and not valid_beta_environment()):
+        st.error("Access configuration is invalid. Contact the app owner.")
+        st.stop()
+        return None
+    if public_beta_enabled():
+        st.write("Sign in with a verified Google account to access the limited sample-only beta.")
+        if getattr(st.user, "is_logged_in", False):
+            st.warning("This account could not be verified. Sign out and try again.")
+            if st.button("Sign out"):
+                st.logout()
+            st.stop()
+            return None
+    elif is_hosted_demo():
         st.write("Sign in with an approved Google account to access the capstone demo.")
         st.caption("Use non-sensitive sample data only. Sign-in account information is stored with the profile.")
         if not _allowed_emails():

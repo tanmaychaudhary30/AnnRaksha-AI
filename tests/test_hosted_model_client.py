@@ -85,3 +85,60 @@ class HostedClientTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PublicBetaProviderGuardTests(unittest.TestCase):
+    def test_denied_guard_prevents_http(self):
+        from contextlib import contextmanager
+        @contextmanager
+        def blocked():
+            raise ModelInferenceError("quota")
+            yield
+        post = Mock()
+        with self.assertRaises(ModelInferenceError):
+            GeminiClient(api_key="test", post_fn=post, request_guard=blocked).generate_structured("x", VisualObservationResult)
+        post.assert_not_called()
+
+    def test_guard_runs_for_each_http_attempt_including_error(self):
+        from contextlib import contextmanager
+        events = []
+        @contextmanager
+        def guarded():
+            events.append("reserve")
+            try:
+                yield
+            finally:
+                events.append("release")
+        post = Mock(side_effect=httpx.ReadTimeout("sample"))
+        with self.assertRaises(ModelTimeoutError):
+            GeminiClient(api_key="test", post_fn=post, request_guard=guarded).generate_structured("x", VisualObservationResult)
+        self.assertEqual(events, ["reserve", "release"])
+        post.assert_called_once()
+
+    def test_public_beta_input_cap_before_http(self):
+        from contextlib import nullcontext
+        post = Mock()
+        with self.assertRaises(ModelConfigurationError):
+            GeminiClient(api_key="test", post_fn=post, request_guard=nullcontext).generate_structured(
+                "x", VisualObservationResult, images=[b"\xff\xd8\xff" + b"x" * (2*1024*1024)])
+        post.assert_not_called()
+
+    def test_public_beta_guard_requires_matching_consent_and_identity(self):
+        import sys
+        from unittest.mock import MagicMock
+        from services.beta_model_guard import session_request_guard
+        from services.public_beta import BetaLimits
+        ui = MagicMock()
+        db=MagicMock()
+        db.backend="postgres"
+        db._farmer_id="subject"
+        ui.session_state={"database": db, "beta_assent": "other"}
+        with patch.dict(sys.modules, {"streamlit":ui}), patch("services.auth.get_current_user", return_value={"id":"subject"}), patch("services.beta_model_guard.BetaLimits.load", return_value=BetaLimits(10,6,12,2,30)), patch("services.beta_model_guard.reserve_request") as reserve:
+            with self.assertRaises(ModelConfigurationError):
+                session_request_guard()
+            reserve.assert_not_called()
+            ui.session_state["beta_assent"]="subject"
+            guard=session_request_guard()
+            with guard():
+                pass
+            reserve.assert_called_once_with(db,BetaLimits(10,6,12,2,30))

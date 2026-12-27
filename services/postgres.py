@@ -115,6 +115,30 @@ class PostgresDatabase(Database):
         # Transaction is already active; PostgreSQL does not need a second BEGIN.
         pass
 
+    def create_field(self, farmer_id, **kwargs):
+        from services.public_beta import public_beta_enabled
+        if not public_beta_enabled():
+            return super().create_field(farmer_id, **kwargs)
+        if farmer_id != self._farmer_id or any(len(str(value or "")) > 2000 for value in kwargs.values()):
+            raise DatabaseAccessError("Public beta field data exceeds allowed limits.")
+        with self._operation():
+            self.connection.execute("SELECT pg_advisory_xact_lock(hashtext(?))", ("annraksha-field:" + farmer_id,))
+            row = self.connection.execute("SELECT count(*) AS n FROM fields WHERE farmer_id = ?", (farmer_id,)).fetchone()
+            if row["n"] >= 5:
+                raise DatabaseAccessError("Public beta supports at most five field records per account.")
+            return super().create_field(farmer_id, **kwargs)
+
+    def update_farmer(self, farmer_id, **kwargs):
+        from services.public_beta import public_beta_enabled
+        if public_beta_enabled():
+            if kwargs.get("phone") or any(len(str(v or "")) > 200 for v in kwargs.values()):
+                raise DatabaseAccessError("Use only short, non-sensitive sample profile details; no phone number.")
+            with self._operation():
+                # Do not erase a previously saved contact on a beta profile edit.
+                kwargs["phone"] = self.get_farmer(farmer_id).get("phone") or ""
+                return super().update_farmer(farmer_id, **kwargs)
+        return super().update_farmer(farmer_id, **kwargs)
+
     def ensure_farmer(self, user):
         if str(user.get("id")) != self._farmer_id:
             raise DatabaseAccessError("Authenticated farmer mismatch.")

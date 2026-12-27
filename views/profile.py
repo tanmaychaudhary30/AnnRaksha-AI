@@ -2,6 +2,7 @@ import streamlit as st
 
 from components.layout import render_page_header
 from services.database import Database
+from services.public_beta import public_beta_enabled
 
 
 def render() -> None:
@@ -17,7 +18,7 @@ def render() -> None:
 
     with st.form("farmer_profile"):
         name = st.text_input("Name", farmer["name"])
-        phone = st.text_input("Phone number", farmer.get("phone") or "")
+        phone = "" if public_beta_enabled() else st.text_input("Phone number", farmer.get("phone") or "")
         language = st.selectbox(
             "Preferred language",
             options=["en", "hi"],
